@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="page_bg">#F6F5EF</color>
+    <color name="card">#FFFFFF</color>
+    <color name="ink">#1B1A17</color>
+    <color name="muted">#6E6C62</color>
+    <color name="line">#E7E5DA</color>
+    <color name="brand">#1B1A17</color>
+    <color name="lime">#C7EF63</color>
+    <color name="orange">#FF5B35</color>
+    <color name="surface_alt">#ECEBE3</color>
+    <color name="white">#FFFFFF</color>
+    <color name="danger">#B3261E</color>
+    <color name="ic_launcher_background">#1B1A17</color>
+</resources>

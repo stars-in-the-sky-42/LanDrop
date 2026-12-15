@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">局域快传</string>
+    <string name="app_subtitle">Android 主机</string>
+    <string name="subtitle_format">Android 主机 · %1$s</string>
+
+    <string name="status_idle">未运行</string>
+    <string name="status_starting">正在启动服务…</string>
+    <string name="status_stopping">正在停止服务…</string>
+    <string name="status_running">服务运行中</string>
+    <string name="status_error_format">启动失败：%1$s</string>
+
+    <string name="start_service">启动服务</string>
+    <string name="stop_service">停止服务</string>
+    <string name="starting_button">正在启动…</string>
+    <string name="stopping_button">正在停止…</string>
+    <string name="stop_action">停止</string>
+
+    <string name="address_label">其他设备访问地址</string>
+    <string name="address_placeholder">—</string>
+    <string name="no_lan_address">未检测到局域网地址\n请连接 Wi-Fi 或打开热点后重启服务</string>
+    <string name="qr_description">分享页二维码</string>
+    <string name="qr_waiting">启动服务后显示二维码</string>
+    <string name="qr_hint">用其他设备扫码，或输入上面的地址</string>
+
+    <string name="open_share">打开分享页</string>
+    <string name="open_admin">管理后台</string>
+    <string name="admin_key_label">管理密钥（在电脑上打开管理后台时使用）</string>
+    <string name="copy">复制</string>
+    <string name="admin_key_copied">管理密钥已复制</string>
+
+    <string name="hotspot_settings">热点设置</string>
+    <string name="battery_settings">电池优化</string>
+    <string name="settings_unavailable">无法打开系统设置</string>
+
+    <string name="footnote">分享、接收和管理页面在系统浏览器中打开。\n请保持前台通知运行；仅在同一可信局域网使用，HTTP 为明文。</string>
+
+    <string name="local_network_required">需要“本地网络”权限才能让其他设备访问，请在系统设置中允许。</string>
+    <string name="notification_permission_denied">未授予通知权限，运行状态不会显示在通知栏。</string>
+    <string name="browser_unavailable">未找到可用的浏览器</string>
+
+    <string name="channel_name">局域网共享</string>
+    <string name="channel_description">局域快传主机服务运行通知</string>
+    <string name="notification_starting_title">局域快传正在启动</string>
+    <string name="notification_starting_text">正在启动本机服务…</string>
+    <string name="notification_running_title">局域快传运行中</string>
+    <string name="notification_stopping_title">局域快传正在停止</string>
+    <string name="notification_no_address">未检测到局域网地址</string>
+</resources>

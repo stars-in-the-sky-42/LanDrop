@@ -1,0 +1,7 @@
+# Runtime dependencies: none. The app uses only the Python standard library.
+# These packages are only for building the Windows executable with Nuitka and
+# running the optional browser-based end-to-end test.
+greenlet==3.5.6
+Nuitka==4.4.3
+packaging==26.4
+playwright==1.66.0

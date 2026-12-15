@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f2eee5">
+  <meta name="description" content="局域快传：同一 Wi-Fi 下，用浏览器互相发现、创建带有效期和下载次数限制的文件分享。">
+  <title>局域快传 · 同一片 Wi-Fi，文件直达</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2.5 9a15 15 0 0 1 19 0"/><path d="M5.8 12.6a10 10 0 0 1 12.4 0"/><path d="M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.2" r="1.1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M10.5 18.4h3"/></symbol>
+    <symbol id="i-tablet" viewBox="0 0 24 24"><rect x="4" y="2.5" width="16" height="19" rx="2.6"/><path d="M10.5 18.4h3"/></symbol>
+    <symbol id="i-laptop" viewBox="0 0 24 24"><rect x="4" y="4.8" width="16" height="11" rx="2"/><path d="M2.2 19.2h19.6l-1.5-3.4H3.7z"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v2.2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V16"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17z"/><path d="m14 8 3 3"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M4 19h16"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="m6 7 1 13h10l1-13"/><path d="M10 11v5M14 11v5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
+    <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20.5 14v.01M14 20.5v.01M20.5 20.5v.01M20.5 17.3v.01M17.3 20.5v.01"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"/><path d="M10 13h4"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M4 13.5 6.2 5.8a2 2 0 0 1 1.9-1.4h7.8a2 2 0 0 1 1.9 1.4L20 13.5"/><path d="M4 13.5h4l1.2 2.5h5.6l1.2-2.5h4v4.3a2.2 2.2 0 0 1-2.2 2.2H6.2A2.2 2.2 0 0 1 4 17.8z"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="m21 3-7.5 18-3.2-7.3z"/><path d="M10.3 13.7 21 3"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 19v-1.5a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4V19"/><circle cx="9" cy="7" r="3.2"/><path d="M22 19v-1.5a4 4 0 0 0-3-3.87"/><path d="M16.5 3.8a3.2 3.2 0 0 1 0 6.2"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></symbol>
+    <symbol id="i-package" viewBox="0 0 24 24"><path d="m12 3 8.5 4.6v8.8L12 21l-8.5-4.6V7.6z"/><path d="m3.5 7.6 8.5 4.7 8.5-4.7M12 12.3V21"/></symbol>
+  </svg>
+
+  <div class="app" id="app">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="局域快传首页">
+        <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true">
+          <rect width="48" height="48" rx="15" fill="#1b1a17"/>
+          <path d="M11.5 19.5a18 18 0 0 1 25 0" fill="none" stroke="#fffdf8" stroke-width="4" stroke-linecap="round"/>
+          <path d="M17.4 25.4a9.5 9.5 0 0 1 13.2 0" fill="none" stroke="#c7ef63" stroke-width="4" stroke-linecap="round"/>
+          <circle cx="24" cy="31.2" r="2.8" fill="#ff5b35"/>
+        </svg>
+        <span class="brand-copy">
+          <strong>局域快传</strong>
+          <small>LAN DROP</small>
+        </span>
+      </a>
+      <div class="topbar-actions">
+        <span class="conn-pill" id="connPill" data-state="connecting" role="status" aria-live="polite">
+          <span class="conn-dot"></span>
+          <span id="connText">连接中…</span>
+        </span>
+        <button class="btn btn-quiet" id="inviteTopBtn" type="button" title="邀请其他设备" aria-label="邀请其他设备">
+          <svg class="icon" aria-hidden="true"><use href="#i-qr"></use></svg>
+          <span>邀请设备</span>
+        </button>
+        <button class="me-chip" id="meBtn" type="button" title="修改本机名称" aria-label="修改本机名称">
+          <span class="me-avatar" id="meAvatar">…</span>
+          <span class="me-name" id="meName">连接中</span>
+          <svg class="icon" aria-hidden="true"><use href="#i-pencil"></use></svg>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <section class="intro">
+        <div>
+          <p class="eyebrow">SAME WI-FI · ZERO INSTALL</p>
+          <h1>同一片 Wi-Fi，<br><span class="hl">文件直达。</span></h1>
+        </div>
+        <p class="intro-copy">不用装 App，也不用插数据线。选中可见的人，设好有效期和下载次数，把文件交给主机临时保管。</p>
+      </section>
+
+      <div class="layout">
+        <div class="main-col">
+          <section class="panel devices-panel" aria-labelledby="devicesTitle">
+            <div class="section-head">
+              <h2 id="devicesTitle">可见对象</h2>
+              <span class="count-badge" id="deviceCount">…</span>
+            </div>
+            <div class="device-grid" id="deviceGrid"></div>
+            <div class="inline-empty" id="deviceEmpty" hidden>
+              <span>还没有其他设备加入。选“所有人可见”，之后加入的设备也能看到你的分享。</span>
+              <button class="text-btn" id="emptyInviteBtn" type="button">打开邀请二维码</button>
+            </div>
+          </section>
+
+          <section class="panel send-panel" aria-labelledby="sendTitle">
+            <div class="section-head">
+              <h2 id="sendTitle">创建分享</h2>
+              <button class="text-btn" id="clearQueueBtn" type="button" hidden>清空列表</button>
+            </div>
+            <div class="target-bar is-empty" id="targetBar">
+              <span class="target-label">分享给</span>
+              <span class="target-content" id="targetContent"><span class="target-placeholder">等待设备列表加载…</span></span>
+            </div>
+            <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="选择或拖入要分享的文件">
+              <span class="drop-icon">
+                <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>
+              </span>
+              <h3>把文件拖到这里</h3>
+              <p>支持单个文件、多个文件和整个文件夹。文件夹默认打包成 ZIP，其他文件也可以选择打包。</p>
+              <div class="drop-actions">
+                <button class="btn btn-primary" id="pickFilesBtn" type="button">选择文件</button>
+                <button class="btn btn-secondary" id="pickFolderBtn" type="button">选择文件夹</button>
+              </div>
+              <input type="file" id="fileInput" multiple hidden>
+              <input type="file" id="folderInput" webkitdirectory multiple hidden>
+            </div>
+            <div class="queue" id="queue" hidden>
+              <div class="queue-head">
+                <span id="queueSummary">0 个文件</span>
+                <span id="queuePercent"></span>
+              </div>
+              <div class="queue-list" id="queueList"></div>
+              <div class="share-options" id="shareOptions">
+                <label class="switch-row" for="zipToggle">
+                  <span class="switch-copy">
+                    <strong>打包成 ZIP</strong>
+                    <small id="zipHint">文件夹默认打包，可随时切换</small>
+                  </span>
+                  <input class="toggle-input" id="zipToggle" type="checkbox">
+                  <span class="toggle-ui" aria-hidden="true"></span>
+                </label>
+                <div class="option-grid">
+                  <label class="field" id="compressField">
+                    <span>ZIP 压缩</span>
+                    <select class="select-input" id="compressSelect">
+                      <option value="store">不压缩（最快）</option>
+                      <option value="compress">压缩（体积更小）</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>有效期</span>
+                    <select class="select-input" id="expirySelect">
+                      <option value="300">5 分钟</option>
+                      <option value="3600">1 小时</option>
+                      <option value="86400" selected>24 小时</option>
+                      <option value="604800">7 天</option>
+                      <option value="2592000">30 天</option>
+                      <option value="until_shutdown">直到服务器关闭</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>最大下载次数</span>
+                    <span class="quota-field">
+                      <select class="select-input" id="quotaMode">
+                        <option value="unlimited">不限次</option>
+                        <option value="limited">限制次数</option>
+                      </select>
+                      <input class="text-input quota-input" id="quotaInput" type="number" min="1" max="100000" step="1" value="1" inputmode="numeric" aria-label="最大下载次数" hidden>
+                    </span>
+                  </label>
+                </div>
+                <p class="cache-hint" id="cacheHint"></p>
+              </div>
+              <div class="queue-progress" id="queueProgress" hidden>
+                <span class="progress-fill" id="queueProgressFill"></span>
+              </div>
+              <div class="queue-actions">
+                <button class="btn btn-primary" id="sendBtn" type="button">创建分享</button>
+                <button class="btn btn-secondary" id="cancelBtn" type="button" hidden>停止</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel files-panel" id="filesPanel" aria-labelledby="filesTitle">
+            <div class="section-head files-head">
+              <h2 id="filesTitle">文件</h2>
+              <div class="tabs" role="tablist" aria-label="文件列表">
+                <button class="tab is-active" id="tabInbox" role="tab" aria-selected="true" aria-controls="transferList" type="button">收到的 <span class="tab-count" id="inboxCount">0</span></button>
+                <button class="tab" id="tabSent" role="tab" aria-selected="false" aria-controls="transferList" type="button">我分享的 <span class="tab-count" id="sentCount">0</span></button>
+              </div>
+            </div>
+            <div class="transfer-list" id="transferList" role="tabpanel" aria-live="polite"></div>
+          </section>
+        </div>
+
+        <aside class="side-col" aria-label="邀请其他设备">
+          <section class="invite-card">
+            <span class="invite-orbit orbit-one"></span>
+            <span class="invite-orbit orbit-two"></span>
+            <p class="eyebrow eyebrow-light">INVITE</p>
+            <h2>让其他设备加入</h2>
+            <p class="invite-desc">连上同一个 Wi-Fi，扫码或输入地址，浏览器打开即用。</p>
+            <div class="qr-wrap">
+              <div class="qr-box" id="qrBox"></div>
+            </div>
+            <div class="url-row">
+              <code id="inviteUrl">正在获取地址…</code>
+              <button class="copy-btn" id="copyBtn" type="button">复制</button>
+            </div>
+            <button class="link-btn" id="altUrlBtn" type="button" hidden>查看其他可用地址</button>
+            <div class="alt-urls" id="altUrls" hidden></div>
+            <ul class="invite-tips">
+              <li>客户端零安装，不用下载任何 App</li>
+              <li>分享结束、过期、次数用完或管理员中断，主机立即删除缓存</li>
+              <li>局域网 HTTP 明文传输，只用于非敏感文件</li>
+            </ul>
+            <p class="invite-foot">v<span id="sideVersion">2.0.0</span> · 仅限同一局域网</p>
+          </section>
+        </aside>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <span>局域快传</span>
+      <span class="footer-dot"></span>
+      <span>不经过互联网，只在你的局域网里流转</span>
+      <span class="footer-dot"></span>
+      <a class="footer-link" href="/admin">主机管理</a>
+    </footer>
+  </div>
+
+  <dialog class="modal invite-modal" id="inviteDialog" aria-labelledby="inviteModalTitle">
+    <div class="modal-card">
+      <button class="modal-close" id="inviteCloseBtn" type="button" aria-label="关闭邀请窗口">
+        <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+      </button>
+      <p class="eyebrow eyebrow-light">INVITE</p>
+      <h2 class="modal-title" id="inviteModalTitle">邀请设备加入</h2>
+      <p class="modal-desc">让对方连接同一个 Wi-Fi，扫描二维码或在浏览器输入地址。</p>
+      <div class="qr-box qr-box-modal" id="qrBoxDialog"></div>
+      <div class="url-row">
+        <code id="inviteUrlDialog">正在获取地址…</code>
+        <button class="copy-btn" id="copyBtnDialog" type="button">复制</button>
+      </div>
+      <div class="alt-urls" id="altUrlsDialog" hidden></div>
+      <p class="modal-note">无需安装 App · 仅同一局域网可访问</p>
+    </div>
+  </dialog>
+
+  <dialog class="modal rename-modal" id="renameDialog" aria-labelledby="renameTitle">
+    <form class="modal-card modal-card-light" id="renameForm" novalidate>
+      <button class="modal-close" id="renameCloseBtn" type="button" aria-label="关闭改名窗口">
+        <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+      </button>
+      <p class="eyebrow">THIS DEVICE</p>
+      <h2 class="modal-title" id="renameTitle">给这台设备起个名字</h2>
+      <p class="modal-desc modal-desc-light">其他设备会在在线列表里看到这个名字。</p>
+      <label class="sr-only" for="renameInput">设备名称</label>
+      <input class="text-input" id="renameInput" name="name" type="text" maxlength="32" autocomplete="off" placeholder="例如：书房的笔记本">
+      <div class="rename-actions">
+        <button class="btn btn-secondary" id="renameCancelBtn" type="button">取消</button>
+        <button class="btn btn-primary" id="renameSaveBtn" type="submit">保存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="modal rename-modal edit-modal" id="editDialog" aria-labelledby="editTitle">
+    <form class="modal-card modal-card-light edit-card" id="editForm" novalidate>
+      <button class="modal-close" id="editCloseBtn" type="button" aria-label="关闭编辑窗口">
+        <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+      </button>
+      <p class="eyebrow">EDIT SHARE</p>
+      <h2 class="modal-title" id="editTitle">编辑分享</h2>
+      <p class="modal-desc modal-desc-light">可修改可见对象、下载次数和有效期。移除可见对象会立即中断对方正在进行的下载。</p>
+      <div class="edit-section">
+        <div class="edit-label">可见对象</div>
+        <div class="device-grid edit-grid" id="editAudienceGrid"></div>
+        <p class="edit-hint" id="editAudienceHint"></p>
+      </div>
+      <div class="edit-row">
+        <label class="field">
+          <span>最大下载次数</span>
+          <span class="quota-field">
+            <select class="select-input" id="editQuotaMode">
+              <option value="unlimited">不限次</option>
+              <option value="limited">限制次数</option>
+            </select>
+            <input class="text-input quota-input" id="editQuotaInput" type="number" min="1" max="100000" step="1" value="1" inputmode="numeric" aria-label="最大下载次数" hidden>
+          </span>
+        </label>
+        <label class="field">
+          <span>有效期（从保存时重新计算）</span>
+          <select class="select-input" id="editExpirySelect">
+            <option value="keep">保持当前设置</option>
+            <option value="300">改为 5 分钟</option>
+            <option value="3600">改为 1 小时</option>
+            <option value="86400">改为 24 小时</option>
+            <option value="604800">改为 7 天</option>
+            <option value="2592000">改为 30 天</option>
+            <option value="until_shutdown">改为直到服务器关闭</option>
+          </select>
+        </label>
+      </div>
+      <p class="edit-hint" id="editQuotaHint"></p>
+      <div class="rename-actions">
+        <button class="btn btn-secondary" id="editCancelBtn" type="button">取消</button>
+        <button class="btn btn-primary" id="editSaveBtn" type="submit">保存修改</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="false"></div>
+
+  <div class="fatal" id="fatal" hidden>
+    <div class="fatal-card" role="alertdialog" aria-modal="true" aria-labelledby="fatalTitle">
+      <div class="fatal-icon">
+        <svg class="icon" aria-hidden="true"><use href="#i-wifi"></use></svg>
+      </div>
+      <h2 id="fatalTitle">暂时连不上传输服务</h2>
+      <p id="fatalText">请确认主机上的服务仍在运行，并且这台设备仍连接在同一个 Wi-Fi 下。</p>
+      <button class="btn btn-primary" id="retryBtn" type="button">重新连接</button>
+    </div>
+  </div>
+
+  <script src="/assets/qrcode.js"></script>
+  <script src="/assets/app.js"></script>
+</body>
+</html>

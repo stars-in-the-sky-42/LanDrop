@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f2eee5">
+  <meta name="robots" content="noindex,nofollow">
+  <title>主机管理后台 · 局域快传</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body class="admin-body">
+  <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 19v-1.5a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4V19"/><circle cx="9" cy="7" r="3.2"/><path d="M22 19v-1.5a4 4 0 0 0-3-3.87"/><path d="M16.5 3.8a3.2 3.2 0 0 1 0 6.2"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M4 19h16"/></symbol>
+    <symbol id="i-package" viewBox="0 0 24 24"><path d="m12 3 8.5 4.6v8.8L12 21l-8.5-4.6V7.6z"/><path d="m3.5 7.6 8.5 4.7 8.5-4.7M12 12.3V21"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="m6 7 1 13h10l1-13"/><path d="M10 11v5M14 11v5"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.9-4M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 4M20 20v-4h-4"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.4 2.9 8.3 7 9.5 4.1-1.2 7-5.1 7-9.5V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.4 6.4a8 8 0 1 0 11.2 0"/></symbol>
+    <symbol id="i-laptop" viewBox="0 0 24 24"><rect x="4" y="4.8" width="16" height="11" rx="2"/><path d="M2.2 19.2h19.6l-1.5-3.4H3.7z"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2.5 9a15 15 0 0 1 19 0"/><path d="M5.8 12.6a10 10 0 0 1 12.4 0"/><path d="M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.2" r="1.1" fill="currentColor" stroke="none"/></symbol>
+  </svg>
+
+  <div class="admin-shell">
+    <header class="admin-top">
+      <a class="brand" href="/" aria-label="局域快传首页">
+        <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true">
+          <rect width="48" height="48" rx="15" fill="#1b1a17"/>
+          <path d="M11.5 19.5a18 18 0 0 1 25 0" fill="none" stroke="#fffdf8" stroke-width="4" stroke-linecap="round"/>
+          <path d="M17.4 25.4a9.5 9.5 0 0 1 13.2 0" fill="none" stroke="#c7ef63" stroke-width="4" stroke-linecap="round"/>
+          <circle cx="24" cy="31.2" r="2.8" fill="#ff5b35"/>
+        </svg>
+        <span class="brand-copy"><strong>局域快传</strong><small>HOST CONSOLE</small></span>
+      </a>
+      <div class="admin-top-actions">
+        <a class="btn btn-secondary btn-small" href="/">返回分享页</a>
+        <span class="admin-top-auth" id="adminTopActions" hidden>
+          <button class="btn btn-secondary btn-small" id="adminRefreshBtn" type="button">刷新</button>
+          <button class="btn btn-danger btn-small" id="shutdownBtn" type="button">
+            <svg class="icon" aria-hidden="true"><use href="#i-power"></use></svg>
+            关闭服务器并退出
+          </button>
+        </span>
+      </div>
+    </header>
+
+    <section class="admin-login panel" id="adminLogin" hidden>
+      <div class="admin-login-icon"><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg></div>
+      <p class="eyebrow">ADMIN ACCESS</p>
+      <h1>输入管理密钥</h1>
+      <p class="admin-login-desc">管理密钥在主机启动时生成并打印在启动窗口里，也会随管理页面自动打开一次。普通分享页面不需要密钥。</p>
+      <form class="admin-login-form" id="adminLoginForm" novalidate>
+        <label class="sr-only" for="adminKeyInput">管理密钥</label>
+        <input class="text-input" id="adminKeyInput" type="password" autocomplete="off" placeholder="粘贴启动窗口里的管理密钥">
+        <button class="btn btn-primary" id="adminLoginBtn" type="submit">进入管理后台</button>
+      </form>
+      <p class="admin-login-error" id="adminLoginError" hidden></p>
+    </section>
+
+    <main id="adminDashboard" hidden>
+      <section class="admin-heading">
+        <div>
+          <p class="eyebrow">HOST CONSOLE</p>
+          <h1>主机管理后台</h1>
+          <p class="admin-heading-copy">查看当前的分享任务、调整缓存上限、中断指定分享或全部中断。这里只能看到文件名，不能打开或下载文件。</p>
+        </div>
+        <div class="admin-live" id="adminLive"><span class="status-dot"></span><span id="adminLiveText">正在加载…</span></div>
+      </section>
+
+      <section class="admin-stats" aria-label="主机概况">
+        <div class="stat-card">
+          <span class="stat-label">当前分享任务</span>
+          <strong class="stat-value" id="statShares">0</strong>
+          <span class="stat-note" id="statSharesNote">可下载中的任务</span>
+        </div>
+        <div class="stat-card stat-cache">
+          <span class="stat-label">缓存使用</span>
+          <strong class="stat-value" id="statUsed">0 B</strong>
+          <span class="stat-note" id="statLimit">上限 0 B</span>
+          <div class="cache-meter" aria-hidden="true"><span id="cacheMeterFill"></span></div>
+          <span class="stat-note" id="statReserved">上传/打包预留：0 B</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">上传 / 打包中</span>
+          <strong class="stat-value" id="statDrafts">0</strong>
+          <span class="stat-note" id="statDraftsNote">尚未完成的任务</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">在线设备</span>
+          <strong class="stat-value" id="statOnline">0</strong>
+          <span class="stat-note">已打开分享页面的浏览器</span>
+        </div>
+      </section>
+
+      <section class="panel admin-settings" aria-labelledby="settingsTitle">
+        <div class="section-head">
+          <h2 id="settingsTitle">缓存区上限</h2>
+          <span class="count-badge">跨重启保存</span>
+        </div>
+        <div class="admin-settings-row">
+          <label class="field cache-limit-field">
+            <span>缓存区上限（GB）</span>
+            <input class="text-input" id="cacheLimitInput" type="number" min="0.001" step="0.1" inputmode="decimal" autocomplete="off">
+          </label>
+          <button class="btn btn-primary btn-small" id="cacheSaveBtn" type="button">保存上限</button>
+        </div>
+        <p class="cache-hint" id="cacheAdminHint"></p>
+      </section>
+
+      <section class="panel admin-tasks" aria-labelledby="tasksTitle">
+        <div class="section-head">
+          <h2 id="tasksTitle">分享任务</h2>
+          <div class="admin-task-actions">
+            <span class="count-badge" id="taskCountBadge">0 个任务</span>
+            <button class="btn btn-danger btn-small" id="stopAllBtn" type="button">中断全部任务</button>
+          </div>
+        </div>
+        <div class="admin-task-list" id="adminTaskList"></div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="false"></div>
+
+  <div class="fatal" id="adminClosed" hidden>
+    <div class="fatal-card" role="alertdialog" aria-modal="true" aria-labelledby="adminClosedTitle">
+      <div class="fatal-icon"><svg class="icon" aria-hidden="true"><use href="#i-power"></use></svg></div>
+      <h2 id="adminClosedTitle">服务器已关闭</h2>
+      <p id="adminClosedText">所有分享任务和缓存已清空，应用进程正在退出。现在可以关闭这个页面了。</p>
+    </div>
+  </div>
+
+  <script src="/assets/admin.js"></script>
+</body>
+</html>
