@@ -440,7 +440,7 @@ $env:PIP_CACHE_DIR   = "X:\.cache\pip"
 2. **设备范围**：保持 64 位（`arm64-v8a`），不兼容过早设备；首版 `minSdk 29`。
 3. **应用标识**：`applicationId = "com.landrop.host"`，应用名“局域快传”，`versionName 2.0.0`、`versionCode 1`；release keystore 生成在 `.tools/android-keystore/`。
 4. **缓存上限**：默认 10 GB。
-5. **测试设备**：使用用户的 HONOR Android 13 真机；每步操作与清理见 [ANDROID_PHONE_TEST_LOG.md](ANDROID_PHONE_TEST_LOG.md)；手机最终已恢复为未安装状态。
+5. **测试设备**：使用用户的 HONOR Android 13 真机；每步操作与清理见 [ANDROID_PHONE_TEST_LOG.md](ANDROID_PHONE_TEST_LOG.md)；测试阶段卸载清理后，已按用户要求重新安装最终 release APK 供其试用。
 
 仍未确认/未完成：
 
