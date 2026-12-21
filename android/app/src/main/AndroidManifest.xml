@@ -28,6 +28,15 @@
             </intent-filter>
         </activity>
 
+        <!-- Invisible trampoline for the system folder picker (SAF).  It runs in
+             its own task so finishing it returns straight to the browser. -->
+        <activity
+            android:name=".FolderPickActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity="com.landrop.host.pick"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <service
             android:name=".HostService"
             android:exported="false"

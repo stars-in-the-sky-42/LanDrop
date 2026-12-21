@@ -1,4 +1,4 @@
-(function () {
+﻿(function () {
   "use strict";
 
   const CRED_KEY = "landrop.credentials.v1";
@@ -53,6 +53,9 @@
     targetBar: $("targetBar"), targetContent: $("targetContent"),
     dropzone: $("dropzone"), pickFilesBtn: $("pickFilesBtn"), pickFolderBtn: $("pickFolderBtn"),
     fileInput: $("fileInput"), folderInput: $("folderInput"),
+    folderHint: $("folderHint"), folderGuideDialog: $("folderGuideDialog"),
+    folderGuideCloseBtn: $("folderGuideCloseBtn"), folderGuideDismissBtn: $("folderGuideDismissBtn"),
+    folderGuidePickBtn: $("folderGuidePickBtn"), folderWaitDialog: $("folderWaitDialog"),
     clearQueueBtn: $("clearQueueBtn"), queue: $("queue"), queueSummary: $("queueSummary"),
     queuePercent: $("queuePercent"), queueList: $("queueList"), shareOptions: $("shareOptions"),
     zipToggle: $("zipToggle"), zipHint: $("zipHint"), compressField: $("compressField"),
@@ -84,8 +87,8 @@
       maxDownloads: 100000, expiryMinSeconds: 60, expiryMaxSeconds: 30 * 24 * 3600,
     },
     cache: { limitBytes: 20 * 1024 ** 3, usedBytes: 0, reservedBytes: 0, availableBytes: 20 * 1024 ** 3, fileCount: 0 },
-    urls: [], host: { kind: "computer", platform: "windows" }, version: "2.0.0",
-    serverOffset: 0, shuttingDown: false, detected: detectDevice(),
+    urls: [], host: { kind: "computer", platform: "windows" }, version: "2.1.0",
+    serverOffset: 0, shuttingDown: false, detected: detectDevice(), localClient: false, importingFolder: false,
     audienceMode: "none", selectedRecipients: new Set(), audienceTouched: false,
     queue: [], queueSeq: 0, zipTouched: false, zipEnabled: false,
     compressTouched: false, compressEnabled: false, forceHostZip: false,
@@ -228,6 +231,94 @@
     }
   }
 
+  // ---------------------------------------------------- folder picking on phones
+  // Android browsers cannot hand a directory to a web page: a webkitdirectory
+  // input falls back to the normal file chooser and the picked File objects
+  // carry no path.  On the Android host's own browser the native app opens the
+  // system folder picker (SAF) instead; on other Android browsers we show a
+  // short guide (multi-select files or zip the folder first).
+  function isAndroidBrowser() {
+    return /Android/i.test(navigator.userAgent || "");
+  }
+
+  function isAndroidHostLocal() {
+    return Boolean(
+      state.host && state.host.platform === "android"
+      && state.localClient === true
+      && state.detected && state.detected.platform === "android"
+    );
+  }
+
+  function renderFolderHint() {
+    if (!els.folderHint) return;
+    if (!isAndroidBrowser()) {
+      els.folderHint.hidden = true;
+      els.folderHint.textContent = "";
+      els.folderHint.classList.remove("is-host");
+      return;
+    }
+    els.folderHint.hidden = false;
+    if (isAndroidHostLocal()) {
+      els.folderHint.classList.add("is-host");
+      els.folderHint.textContent = "点「选择文件夹」会打开系统的文件夹选择器：选中目标文件夹后点底部的「使用这个文件夹」并允许访问，手机会自动递归导入整个文件夹（默认打包成 ZIP）。";
+    } else {
+      els.folderHint.classList.remove("is-host");
+      els.folderHint.textContent = "手机浏览器不能直接选整个文件夹：点「选择文件夹」查看做法（多选文件，或先压缩成 ZIP 再选择）。";
+    }
+  }
+
+  function openFolderGuide() {
+    if (!els.folderGuideDialog.open) els.folderGuideDialog.showModal();
+  }
+  function closeFolderGuide() {
+    if (els.folderGuideDialog.open) els.folderGuideDialog.close();
+  }
+
+  function androidFolderPayload(maxDownloads) {
+    const zip = state.zipTouched ? state.zipEnabled : true;
+    const compress = state.compressTouched ? state.compressEnabled : false;
+    return {
+      ...audiencePayload(),
+      mode: zip ? "zip" : "files",
+      compress: Boolean(compress),
+      expiresInSeconds: state.expirySeconds === "until_shutdown" ? null : Number(state.expirySeconds),
+      maxDownloads,
+    };
+  }
+
+  async function startAndroidFolderShare() {
+    if (state.uploading) { showToast("正在上传，请等待完成", "info"); return; }
+    if (state.importingFolder) return;
+    if (!requireAudience()) return;
+    const maxDownloads = readQuotaFromUi();
+    if (maxDownloads === null) return;
+    const payload = androidFolderPayload(maxDownloads);
+    state.importingFolder = true;
+    els.pickFolderBtn.disabled = true;
+    els.folderWaitDialog.showModal();
+    try {
+      const data = await api("/api/shares/from-android-folder", { method: "POST", body: payload });
+      applyCache(data);
+      const share = data && data.share;
+      if (share) upsertMine(share);
+      state.tab = "mine";
+      state.unseenReceived = 0;
+      resetAudienceDefaults();
+      renderAll();
+      const target = share && share.visibility === "all" ? "所有人可见" : `已选 ${((share && share.recipientIds) || []).length} 台设备`;
+      showToast(`分享已创建，可见对象：${target}`, "success");
+    } catch (error) {
+      const message = (error && error.message) || "创建分享失败";
+      if (error && error.status === 409 && message.indexOf("取消") >= 0) showToast(message, "info");
+      else showToast(message, "error");
+      if (error && error.status === 401) { teardownEvents(); setConnection("offline", "重新连接中…"); scheduleReconnect(); }
+    } finally {
+      state.importingFolder = false;
+      els.pickFolderBtn.disabled = false;
+      if (els.folderWaitDialog.open) els.folderWaitDialog.close();
+    }
+  }
+
   function deviceIconName(kind) {
     return kind === "phone" || kind === "tablet" ? kind : "laptop";
   }
@@ -345,6 +436,7 @@
     state.mine = Array.isArray(data.mine) ? data.mine : [];
     state.host = data.host || state.host;
     state.version = data.version || state.version;
+    state.localClient = Boolean(data.localClient);
     for (const share of state.received) state.notifiedShares.add(share.id);
     ensureAudience();
     renderAll();
@@ -463,7 +555,7 @@
     const primary = state.invitePrimary || "未检测到可用地址";
     els.inviteUrl.textContent = primary;
     els.inviteUrlDialog.textContent = primary;
-    els.sideVersion.textContent = state.version || "2.0.0";
+    els.sideVersion.textContent = state.version || "2.1.0";
     const signature = urls.join("|");
     if (force || signature !== state.inviteSignature) {
       state.inviteSignature = signature;
@@ -541,7 +633,7 @@
     els.meAvatar.className = `me-avatar tone-${toneFor(state.self.id)}`;
     els.meBtn.title = `本机：${name}（点击改名）`;
     els.meBtn.setAttribute("aria-label", `本机：${name}，点击修改名称`);
-    els.sideVersion.textContent = state.version || "2.0.0";
+    els.sideVersion.textContent = state.version || "2.1.0";
   }
 
   function selectedOtherIds() { return state.devices.map((d) => d.id); }
@@ -918,6 +1010,7 @@
   }
 
   function renderQueue() {
+    renderFolderHint();
     const items = state.queue;
     const plan = computePlan();
     const busy = state.uploading;
@@ -1918,12 +2011,21 @@
     els.editCancelBtn.addEventListener("click", () => { els.editDialog.close(); state.editing = null; });
     els.editForm.addEventListener("submit", (event) => { event.preventDefault(); submitEdit(); });
     els.editQuotaMode.addEventListener("change", () => { els.editQuotaInput.hidden = els.editQuotaMode.value !== "limited"; if (!els.editQuotaInput.hidden) els.editQuotaInput.focus(); });
-    for (const dialog of [els.inviteDialog, els.renameDialog, els.editDialog]) {
+    for (const dialog of [els.inviteDialog, els.renameDialog, els.editDialog, els.folderGuideDialog]) {
       dialog.addEventListener("click", (event) => { if (event.target === dialog) { dialog.close(); if (dialog === els.editDialog) state.editing = null; } });
     }
 
     els.pickFilesBtn.addEventListener("click", () => chooseFiles(els.fileInput));
-    els.pickFolderBtn.addEventListener("click", () => chooseFiles(els.folderInput));
+    els.pickFolderBtn.addEventListener("click", () => {
+      if (state.uploading || state.importingFolder) return;
+      if (isAndroidHostLocal()) { startAndroidFolderShare(); return; }
+      if (isAndroidBrowser()) { openFolderGuide(); return; }
+      chooseFiles(els.folderInput);
+    });
+    els.folderGuideCloseBtn.addEventListener("click", closeFolderGuide);
+    els.folderGuideDismissBtn.addEventListener("click", closeFolderGuide);
+    els.folderGuidePickBtn.addEventListener("click", () => { closeFolderGuide(); chooseFiles(els.fileInput); });
+    els.folderWaitDialog.addEventListener("cancel", (event) => event.preventDefault());
     els.dropzone.addEventListener("click", (event) => { if (event.target.closest("button") || event.target.closest("input")) return; chooseFiles(els.fileInput); });
     els.dropzone.addEventListener("keydown", (event) => {
       if (event.target !== els.dropzone) return;

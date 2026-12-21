@@ -3,16 +3,16 @@
 
 ![桌面端分享页](docs/screenshots/desktop.png)
 
-**当前版本：Windows 主机版（`LanDrop.exe`，Nuitka 编译）与 Android 主机 APK 首版（`LanDrop-Android-2.0.0.apk`，arm64-v8a，Android 10+）。** Android APK 通过内嵌 Python 服务复用同一套网页与协议；说明与已知限制见 [docs/ANDROID_HOST.md](docs/ANDROID_HOST.md)。
+**当前版本：Windows 主机版（`LanDrop.exe`，Nuitka 编译）与 Android 主机 APK 首版（`LanDrop-Android-2.1.0.apk`，arm64-v8a，Android 10+）。** Android APK 通过内嵌 Python 服务复用同一套网页与协议；说明与已知限制见 [docs/ANDROID_HOST.md](docs/ANDROID_HOST.md)。
 
 ## 下载
 
 预编译版本见 **[GitHub Releases](https://github.com/stars-in-the-sky-42/LanDrop/releases)**：
 
 - Windows 主机：`LanDrop.exe`（配合仓库中的 `启动快传.bat` 使用）；
-- Android 主机：`LanDrop-Android-2.0.0.apk`（`arm64-v8a`，Android 10+）。
+- Android 主机：`LanDrop-Android-2.1.0.apk`（`arm64-v8a`，Android 10+）。
 
-本地构建时，输出同样写入 `dist/`（`dist\LanDrop.exe`、`dist\LanDrop-Android-2.0.0.apk`），`LanDrop.exe` 会复制到仓库根目录。构建产物默认不提交进 Git。
+本地构建时，输出同样写入 `dist/`（`dist\LanDrop.exe`、`dist\LanDrop-Android-2.1.0.apk`），`LanDrop.exe` 会复制到仓库根目录。构建产物默认不提交进 Git。
 
 ## 它是什么
 
@@ -21,7 +21,7 @@
 - **后台管理**：主机启动时自动打开管理页面；管理页面需要启动时生成的管理密钥。普通分享页面的“主机管理”入口只负责跳转，没有密钥进不去。
 - **临时缓存**：上传的文件只保存在主机的缓存目录里（默认 `data/cache`）。分享一结束，对应缓存立即删除；关闭服务器也会清空全部缓存。客户端只在点击下载时把文件保存到自己的设备上。
 
-> Android 主机 APK 首版已完成基础验证（Android 13 真机）；Android 17 的本地网络权限、手机浏览器文件夹选择、同网段另一设备等项仍未验证，见 [docs/ANDROID_HOST.md](docs/ANDROID_HOST.md)。调研与准备过程保留在 [docs/ANDROID_HOST_PREP.md](docs/ANDROID_HOST_PREP.md)。
+> Android 主机 APK 在 Android 13 真机上完成基础验证（2.1.0 起可在手机本机浏览器点「选择文件夹」调起系统 SAF 文件夹选择器并递归导入）；Android 17 的本地网络权限、长时间锁屏/热点/厂商保活等仍未验证，见 [docs/ANDROID_HOST.md](docs/ANDROID_HOST.md)。调研与准备过程保留在 [docs/ANDROID_HOST_PREP.md](docs/ANDROID_HOST_PREP.md)。
 
 ## 功能与交互规则
 
@@ -36,6 +36,10 @@
 ### 2. 文件与打包
 
 - 可上传单个文件、多个文件或整个文件夹（保留相对目录结构）。
+- **在手机上选择文件夹（2.1.0）**：
+  - 只有「Android 主机 App + 手机本机浏览器（127.0.0.1 或主机自己的局域网地址）」能直接选文件夹：点「选择文件夹」由 App 调起系统文件夹选择器（SAF，底部按钮是“使用这个文件夹”，部分系统显示“使用此文件夹”）。选中并允许访问后，App 会递归复制该文件夹下的全部文件（含子文件夹）到主机缓存，并按界面上当前的打包/压缩/有效期/下载次数设置直接创建分享；没有队列时用默认值（打包成 ZIP、不压缩、24 小时、不限次）。应用不声明存储权限，只读取你在系统选择器里授权的那个文件夹；导入完成后即释放该授权。
+  - 其他情况（手机浏览器上传到电脑主机、别的 Android 设备访问手机主机等）：Android 浏览器拿不到所选文件所在的文件夹，点「选择文件夹」会弹出手机端说明——用「选择文件」进入目标文件夹后长按文件多选（不递归子文件夹），或先在系统“文件管理”里把文件夹压缩成 ZIP 再回来选这个 ZIP（先关掉“打包成 ZIP”开关）。
+  - 电脑浏览器不受影响：继续用 `webkitdirectory` 整夹选择，或把文件夹拖进页面。
 - **普通文件默认不打包**，可手动打开“打包成 ZIP”。
 - **文件夹默认打包成 ZIP**，可手动关掉，改为保留目录结构、逐个文件下载。
 - 接收方不能选择是否用 ZIP，全部由分享方在上传时的设置决定。
@@ -118,13 +122,13 @@ Admin page : http://localhost:8787/admin#key=xxxxxxxx
 
 ### Android 主机（APK）
 
-1. 从 GitHub Releases 下载 `LanDrop-Android-2.0.0.apk`（或使用本地 `dist\LanDrop-Android-2.0.0.apk`），安装到 Android 10 及以上的 64 位手机并打开“局域快传”。
+1. 从 GitHub Releases 下载 `LanDrop-Android-2.1.0.apk`（或使用本地 `dist\LanDrop-Android-2.1.0.apk`），安装到 Android 10 及以上的 64 位手机并打开“局域快传”。
 2. 第一次运行授予通知权限；Android 17 及以上还会请求“本地网络”权限。首次使用可点“电池优化”把应用加入白名单。
 3. 点“启动服务”；通知栏出现运行通知，界面显示局域网地址和二维码。
 4. 点“打开分享页”或“管理后台”，页面会在系统浏览器中打开。手机上的文件/文件夹分享、接收文件、编辑和管理都在浏览器网页里完成；其他设备仍用浏览器扫二维码或输入地址。
 5. 点“停止服务”、通知里的“停止”，或在管理后台关闭服务器；服务停止并清空缓存。Android 上“关闭服务器并退出”等价于停止服务并清缓存，系统可能保留空进程。
 
-Android APK 只做轻量控制面板，分享/管理页面由系统浏览器承载，因此不依赖 WebView。APK 需要读取手机文件时由浏览器走系统文件选择器；应用本身没有存储权限。建议手机浏览器使用较新的 Chrome/Edge，以支持选择文件夹。当前 APK 的已知限制、Android 17 本地网络权限说明与构建方式见 [docs/ANDROID_HOST.md](docs/ANDROID_HOST.md)。
+Android APK 只做轻量控制面板，分享/管理页面由系统浏览器承载，因此不依赖 WebView。普通文件仍由浏览器选择后上传；应用本身没有存储权限。**在手机本机浏览器里点「选择文件夹」时**，页面会请求 App 调起系统文件夹选择器（SAF）：选中文件夹并允许后，App 通过 SAF 递归读取并复制到自己的缓存，再按分享规则创建任务；完成后释放授权。选择器没弹出来时请下拉通知栏点「选择要分享的文件夹」。Android 浏览器不能像电脑那样直接读整个文件夹（见上方“在手机上选择文件夹”）。当前 APK 的已知限制、Android 17 本地网络权限说明与构建方式见 [docs/ANDROID_HOST.md](docs/ANDROID_HOST.md)。
 
 也可以带参数启动批处理：
 
@@ -172,14 +176,14 @@ Android APK 只做轻量控制面板，分享/管理页面由系统浏览器承�
 
 ## 已知限制
 
-- 主机程序提供 Windows 版与 Android 版；Android APK 仅支持 `arm64-v8a` 的 Android 10+ 设备，体积约 23.4 MiB（内嵌 Python 运行时）。Android 版目前只在 Android 13 真机上做过基础验证：Android 17 本地网络权限、手机浏览器中的文件夹选择、同网段另一设备直连、长时间锁屏/热点/厂商保活尚未实测，详见 [docs/ANDROID_HOST.md](docs/ANDROID_HOST.md)。
+- 主机程序提供 Windows 版与 Android 版；Android APK 仅支持 `arm64-v8a` 的 Android 10+ 设备，体积约 23.5 MiB（内嵌 Python 运行时）。Android 版目前只在 Android 13 真机上做过基础验证：Android 17 本地网络权限、同网段另一设备直连、长时间锁屏/热点/厂商保活尚未实测，详见 [docs/ANDROID_HOST.md](docs/ANDROID_HOST.md)。
 - 接收方身份依赖浏览器 localStorage 中的会话；清理站点数据、换浏览器或无痕窗口会变成新设备。指定可见的旧分享不再对它可见；“所有人可见”的分享仍会显示。
 - 分享不持久化：服务重启、崩溃或重新打开应用后，旧分享全部失效。
 - 大文件上传不支持断点续传；网络中断后需要重新创建分享。单个分享的文件/文件夹需在浏览器队列上限内。
 - 主机打包耗时取决于文件数量和磁盘速度，期间界面显示“主机正在打包…”，完成后才会出现在接收方列表中。
 - 极小文件、多文件目录打包时 ZIP 头开销可能让包比原始内容略大；缓存检查已计入预留空间。
 - 浏览器/系统下载管理器对“取消下载”的反馈不一致：服务端按实际是否写完判定次数；已经传输完成后用户再取消，仍可能计一次。
-- 极旧浏览器不支持 `CompressionStream` 等特性时会自动改用主机打包；选择文件夹依赖 `webkitdirectory`。
+- 极旧浏览器不支持 `CompressionStream` 等特性时会自动改用主机打包；电脑端选择文件夹依赖 `webkitdirectory`。Android 手机浏览器不提供可用的目录选择：手机主机由 App 的 SAF 选择器完成，其它情况按“在手机上选择文件夹”的说明用多选或 ZIP 代替。
 
 ## 排查
 
@@ -193,7 +197,7 @@ Android APK 只做轻量控制面板，分享/管理页面由系统浏览器承�
    New-NetFirewallRule -DisplayName "LanDrop 8787" -Direction Inbound -Protocol TCP -LocalPort 8787 -Action Allow -Profile Private
    ```
 
-4. 在手机浏览器访问 `http://<主机IP>:8787/api/health`，返回 `{"status":"ok","version":"2.0.0",...}` 说明网络通畅。
+4. 在手机浏览器访问 `http://<主机IP>:8787/api/health`，返回 `{"status":"ok","version":"2.1.0",...}` 说明网络通畅。
 5. 关闭 VPN；检查“其他可用地址”里是否有同网段地址。
 
 **管理后台进不去**
@@ -231,7 +235,7 @@ Android APK 只做轻量控制面板，分享/管理页面由系统浏览器承�
 - Android 首版使用 **Chaquopy 17.2 + Python 3.14.8** 复用 `server.py` 和 `web/`，原生层是 Java + framework Views 的轻量控制面板；不使用 Compose/AndroidX。
 - 工具链全部在工作区：`.tools\jdk-17`、`.tools\android-sdk`（platform 37.0、build-tools 37.0.0）、Gradle 9.6 wrapper；缓存通过 `GRADLE_USER_HOME` 等重定向到 `.cache`。
 - 工作区路径含中文，`build-android.ps1` 会临时建立 `X:` 盘符映射为 ASCII 视图后执行构建；真实文件仍在工作区。
-- 运行 `.\build-android.ps1` 生成 release 签名 APK，输出到 `android\app\build\outputs\apk\release\app-release.apk` 并复制为 `dist\LanDrop-Android-2.0.0.apk`。签名 keystore 在 `.tools\android-keystore\`，**丢失后无法覆盖升级**。
+- 运行 `.\build-android.ps1` 生成 release 签名 APK，输出到 `android\app\build\outputs\apk\release\app-release.apk` 并复制为 `dist\LanDrop-Android-2.1.0.apk`。签名 keystore 在 `.tools\android-keystore\`，**丢失后无法覆盖升级**。
 - 详细结构、验证记录与尚未验证项见 [docs/ANDROID_HOST.md](docs/ANDROID_HOST.md)。
 
 ## 开发与验证
@@ -239,7 +243,7 @@ Android APK 只做轻量控制面板，分享/管理页面由系统浏览器承�
 工作区约定见 `AGENTS.md`：所有下载、环境和缓存都在工作区内；Python 统一使用 `.venv`。
 
 ```powershell
-# 接口/协议测试（11 个用例）
+# 接口/协议测试（14 个用例）
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 
 # 真实 Chrome 端到端测试（桌面 + 手机尺寸，覆盖分享/打包/下载/编辑/管理后台/关闭服务）
@@ -257,10 +261,10 @@ Android APK 只做轻量控制面板，分享/管理页面由系统浏览器承�
 
 当前验证结果：
 
-- 11 个服务端用例全部通过：可见范围、未来设备、主机/本机 ZIP、缓存半数准入与主机打包预留、下载次数自动结束、编辑权限/次数/有效期、过期与草稿清理、管理后台设置/中断/全部中断/关闭服务、上传校验与清理、静态资源与越权检查。
+- 14 个服务端用例全部通过：可见范围、未来设备、主机/本机 ZIP、缓存半数准入与主机打包预留、下载次数自动结束、编辑权限/次数/有效期、过期与草稿清理、管理后台设置/中断/全部中断/关闭服务、上传校验与清理、静态资源与越权检查，以及 2.1.0 的 Android 文件夹导入（ZIP/逐文件、失败清理、并发互斥、localClient 判定）。
 - Playwright 端到端流程通过：自动选中、文件夹默认 ZIP（本机打包 + 电脑默认压缩）、手机端文件夹默认不压缩、普通文件不打包、主机打包回退（含电脑默认压缩）、所有人可见与之后加入的设备、编辑可见对象/次数/有效期、ZIP/单文件下载、下载次数耗尽、管理后台登录前隐藏管理按钮、调整缓存上限、中断单个/全部中断/关闭并退出。
 - 已验证 Nuitka 生成的 `LanDrop.exe` 能正常提供分享页和管理后台、完成客户端 ZIP 上传下载，并在管理后台关闭后退出进程、清空 `data/cache`。
-- Android 首版已在 HONOR Android 13 真机上验证：安装、前台服务、浏览器分享页/管理后台、下载、后台 12 秒、管理后台关闭、原生停止、缓存清空和 release 安装/卸载；Android 17 本地网络权限、同网段其他设备、手机浏览器文件夹选择、长时间锁屏/热点/厂商保活仍未验证。详见 [docs/ANDROID_HOST.md](docs/ANDROID_HOST.md) 与 [docs/ANDROID_PHONE_TEST_LOG.md](docs/ANDROID_PHONE_TEST_LOG.md)。
+- Android 首版已在 HONOR Android 13 真机上验证：安装、前台服务、浏览器分享页/管理后台、下载、后台 12 秒、管理后台关闭、原生停止、缓存清空和 release 安装/卸载；Android 17 本地网络权限、长时间锁屏/热点/厂商保活仍未验证。2.1.0 已在 HONOR Android 13 真机验证：手机 Chrome 本机页面点「选择文件夹」→ 系统文件夹选择器（SAF，底部“使用这个文件夹”）→ 递归导入 5 个文件（含子目录）→ 主机打包 ZIP 并可下载；Android 手机的引导弹窗用模拟为 Android UA 的桌面浏览器验证。详见 [docs/ANDROID_HOST.md](docs/ANDROID_HOST.md) 与 [docs/ANDROID_PHONE_TEST_LOG.md](docs/ANDROID_PHONE_TEST_LOG.md)。
 
 ## 项目结构
 

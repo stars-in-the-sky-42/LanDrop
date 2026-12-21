@@ -32,7 +32,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 APP_NAME = "LanDrop"
-VERSION = "2.0.0"
+VERSION = "2.1.0"
 DEFAULT_PORT = 8787
 CHUNK_SIZE = 512 * 1024
 MAX_JSON_BYTES = 128 * 1024
@@ -78,6 +78,20 @@ ASSETS = {
 _CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
 _ID_RE = re.compile(r"^[A-Za-z0-9_-]{4,64}$")
 _MIME_RE = re.compile(r"^[a-z0-9][a-z0-9.+-]*/[a-z0-9][a-z0-9.+-]*$")
+
+
+def _android_folder_bridge() -> Any:
+    """Return the Chaquopy ``android_folder`` module on Android hosts, else None.
+
+    The module only exists inside the Android app's Python source set; on
+    Windows (or during tests) the import fails and callers report that native
+    folder picking is unavailable.
+    """
+    try:
+        import android_folder  # type: ignore
+    except Exception:
+        return None
+    return android_folder if hasattr(android_folder, "pick_folder") else None
 
 
 def runtime_root() -> Path:
@@ -352,6 +366,9 @@ class App:
         self.cache_dir = config.data_dir / "cache"
         self.settings_path = config.data_dir / "settings.json"
         self.max_total_bytes = config.max_total_bytes
+        # Serialises native Android folder-pick requests (only one system picker
+        # dialog may be pending at a time).
+        self._android_pick_lock = threading.Lock()
         self._load_settings()
         config.data_dir.mkdir(parents=True, exist_ok=True)
         if self.cache_dir.exists():
@@ -933,6 +950,149 @@ class App:
                         pass
                 self._finish_retired(share)
 
+    def import_staged_share(
+        self,
+        session_id: str,
+        payload: dict[str, Any],
+        manifest: list[dict[str, Any]],
+        staging_dir: Path,
+    ) -> dict[str, Any]:
+        """Create a share from files that were already copied into ``staging_dir``.
+
+        Used by the Android host's native folder picker (SAF).  ``manifest``
+        entries carry ``name``, ``path``, ``size``, ``mime`` and ``tmp`` (the
+        staged file name).  Admission, reservations and finalisation reuse the
+        same paths as a regular browser upload so the cache/accounting
+        invariants stay identical.
+        """
+        if not manifest:
+            raise ApiError(400, "文件夹里没有可分享的文件")
+        total = 0
+        for entry in manifest:
+            if not isinstance(entry, dict):
+                raise ApiError(400, "导入清单无效")
+            tmp = entry.get("tmp")
+            size = entry.get("size")
+            if (
+                not isinstance(tmp, str)
+                or not tmp
+                or "/" in tmp
+                or "\\" in tmp
+                or tmp in (".", "..")
+            ):
+                raise ApiError(400, "导入清单无效")
+            if isinstance(size, bool) or not isinstance(size, int) or size < 0:
+                raise ApiError(400, "导入清单无效")
+            if not (staging_dir / tmp).is_file():
+                raise ApiError(400, "导入文件缺失，请重试")
+            total += size
+
+        create_payload = dict(payload)
+        create_payload["uploadBytes"] = total
+        create_payload["fileCount"] = len(manifest)
+        created = self.create_share(session_id, create_payload)
+        share_id = created["share"]["id"]
+        try:
+            with self.lock:
+                share = self.shares.get(share_id)
+                if share is None or share.status != "uploading" or self.shutting_down:
+                    raise ApiError(410, "分享已取消")
+                used_paths = {item.path for item in share.files + share.uploads}
+                for entry in manifest:
+                    name = clean_filename(entry.get("name"))
+                    path = unique_path(clean_rel_path(entry.get("path"), name), used_paths)
+                    raw_mime = str(entry.get("mime") or "").split(";", 1)[0].strip().lower()
+                    mime = raw_mime if _MIME_RE.fullmatch(raw_mime) else "application/octet-stream"
+                    size = int(entry["size"])
+                    file_id = secrets.token_hex(12)
+                    storage = f"{file_id}.bin"
+                    os.replace(staging_dir / entry["tmp"], share.directory / storage)
+                    share.uploads.append(
+                        ShareFile(name=name, path=path, size=size, id=file_id, mime=mime, storage=storage)
+                    )
+                    share.uploaded_upload_bytes += size
+                    share.reserved_remaining = max(0, share.reserved_remaining - size)
+                    self.reserved_bytes = max(0, self.reserved_bytes - size)
+                    self.used_bytes += size
+                share.draft_updated_at = self._now()
+            return self.finalize_share(session_id, share_id)
+        except Exception:
+            self.end_share(share_id, "owner_cancelled")
+            raise
+
+    def import_android_folder(
+        self,
+        session_id: str,
+        payload: dict[str, Any],
+        bridge: Any,
+        *,
+        pick_timeout: float = 180.0,
+    ) -> dict[str, Any]:
+        """Ask the Android host to pick a folder and create a share from it.
+
+        ``bridge`` is the ``android_folder`` Chaquopy module (injectable for
+        tests).  The request blocks the HTTP handler thread while the user is in
+        the system picker; only one such request may be pending at a time.
+        """
+        if not self._android_pick_lock.acquire(blocking=False):
+            raise ApiError(409, "已有文件夹选择请求正在进行，请稍候")
+        try:
+            with self.lock:
+                if self.shutting_down:
+                    raise ApiError(503, "服务器正在关闭")
+                if session_id not in self.sessions:
+                    raise ApiError(401, "会话已失效，请刷新页面")
+                self._validate_visibility(session_id, payload.get("visibility"), payload.get("recipients"))
+                self._parse_expiry(payload.get("expiresInSeconds", 24 * 3600))
+                self._parse_int(payload.get("maxDownloads", 0), "最大下载次数", 0, MAX_DOWNLOADS)
+            mode = payload.get("mode") or "zip"
+            if mode not in ("zip", "files"):
+                raise ApiError(400, "分享方式无效")
+
+            try:
+                tree_uri = bridge.pick_folder(pick_timeout)
+            except TimeoutError:
+                raise ApiError(504, "等待选择文件夹超时，请重试")
+            except RuntimeError as exc:
+                raise ApiError(409, str(exc) or "已有文件夹选择请求正在进行")
+            if not tree_uri:
+                raise ApiError(409, "已取消选择文件夹")
+
+            staging = self.cache_dir / f".import-{secrets.token_hex(8)}"
+            try:
+                try:
+                    data = bridge.import_tree(tree_uri, str(staging))
+                except RuntimeError as exc:
+                    raise ApiError(400, str(exc) or "读取文件夹失败")
+                manifest = data.get("files") or []
+                folder_name = clean_name(data.get("folder"), "分享文件夹", 120)
+                create_payload: dict[str, Any] = {
+                    "visibility": payload.get("visibility"),
+                    "recipients": payload.get("recipients") or [],
+                    "expiresInSeconds": payload.get("expiresInSeconds", 24 * 3600),
+                    "maxDownloads": payload.get("maxDownloads", 0),
+                    "compress": bool(payload.get("compress", False)),
+                }
+                if mode == "zip":
+                    create_payload["mode"] = "zip"
+                    create_payload["packager"] = "host"
+                    create_payload["zipName"] = payload.get("zipName") or f"{folder_name}.zip"
+                else:
+                    create_payload["mode"] = "files"
+                    create_payload["packager"] = None
+                    create_payload["compress"] = False
+                result = self.import_staged_share(session_id, create_payload, list(manifest), staging)
+                result["folder"] = folder_name
+                return result
+            finally:
+                try:
+                    bridge.release_tree(tree_uri)
+                except Exception:
+                    pass
+                shutil.rmtree(staging, ignore_errors=True)
+        finally:
+            self._android_pick_lock.release()
+
     def _finish_retired(self, share: Share) -> None:
         cleanup: Optional[Path] = None
         with self.lock:
@@ -1261,7 +1421,7 @@ class App:
             self._release_download(share, completed)
 
     # --------------------------------------------------------------------- state
-    def get_state(self, session_id: str) -> dict[str, Any]:
+    def get_state(self, session_id: str, local: bool = False) -> dict[str, Any]:
         now = self._now()
         with self.lock:
             session = self.sessions.get(session_id)
@@ -1291,6 +1451,7 @@ class App:
                 "version": VERSION,
                 "serverNow": now,
                 "shuttingDown": self.shutting_down,
+                "localClient": bool(local),
             }
         return data
 
@@ -1399,6 +1560,23 @@ class RequestHandler(BaseHTTPRequestHandler):
     def query_one(self, key: str, default: str = "") -> str:
         values = self.query.get(key)
         return values[0] if values else default
+
+    def _is_local_request(self) -> bool:
+        """True when the HTTP client is the host machine itself (loopback or one
+        of the host's own LAN addresses).  Used to offer the Android-only native
+        folder picker only to the phone's own browser."""
+        address = self.client_address[0] if self.client_address else ""
+        if address in ("127.0.0.1", "::1", "::ffff:127.0.0.1"):
+            return True
+        if self.app.config.host_platform != "android":
+            return False
+        try:
+            for url in self.app.lan_urls():
+                if urllib.parse.urlsplit(url).hostname == address:
+                    return True
+        except Exception:
+            pass
+        return False
 
     def _safe(self, callback: Any) -> None:
         self._responded = False
@@ -1513,7 +1691,7 @@ class RequestHandler(BaseHTTPRequestHandler):
             self.send_json(200, {"status": "ok", "version": VERSION, "name": APP_NAME})
             return
         if path == "/api/state":
-            self.send_json(200, self.app.get_state(self.require_auth()))
+            self.send_json(200, self.app.get_state(self.require_auth(), local=self._is_local_request()))
             return
         if path == "/api/events":
             self.serve_events(self.require_query_auth())
@@ -1541,6 +1719,17 @@ class RequestHandler(BaseHTTPRequestHandler):
             return
         if path == "/api/shares":
             self.send_json(201, self.app.create_share(self.require_auth(close=True), self.read_json()))
+            return
+        if path == "/api/shares/from-android-folder":
+            if not self._is_local_request():
+                raise ApiError(403, "请在手机本机的浏览器中操作", close=True)
+            if self.app.config.host_platform != "android":
+                raise ApiError(400, "只有 Android 主机 App 支持直接选择文件夹", close=True)
+            bridge = _android_folder_bridge()
+            if bridge is None:
+                raise ApiError(503, "Android 文件夹选择器不可用，请确认 App 已正确启动", close=True)
+            result = self.app.import_android_folder(self.require_auth(close=True), self.read_json(), bridge)
+            self.send_json(200, result)
             return
         match = re.fullmatch(r"/api/shares/([A-Za-z0-9_-]+)/files", path)
         if match:

@@ -3195,3 +3195,43 @@ dialog.modal[open] {
     padding: 8px 12px;
   }
 }
+
+/* --------------------------------------------------- Android folder sharing */
+
+.folder-hint {
+  margin: 10px 4px 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+
+.folder-hint.is-host {
+  color: #5c6b2f;
+}
+
+.folder-guide-list {
+  display: grid;
+  gap: 10px;
+  margin: 4px 0 0;
+  padding-left: 20px;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.folder-guide-list strong {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.folder-guide-note {
+  margin-top: 14px;
+  text-align: left;
+  line-height: 1.65;
+}
+
+.folder-wait-modal .modal-desc {
+  margin-bottom: 6px;
+  font-size: 13px;
+}

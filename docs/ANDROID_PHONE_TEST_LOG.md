@@ -93,3 +93,14 @@
 5. 未自动启动应用，也未授予通知/本地网络权限；用户首次打开时自行授权。adb server 随后停止。
 
 当前手机保留 **release APK 2.0.0**；未留下临时 APK。
+
+## 8. 2026-12-21：2.1.0 手机主机 SAF 文件夹选择
+
+设备/环境同上：HONOR MAA-AN10，Android 13 / MagicOS 7.2，Chrome 107，adb 连接。`dist/LanDrop-Android-2.1.0.apk`（versionCode 2）用 `adb install -r` 覆盖 2.0.0，保留应用数据。
+
+1. 启动服务后 `/api/health` 返回 `{"status":"ok","version":"2.1.0"}`；手机 Chrome 打开 `http://127.0.0.1:8787/`，`/api/state` 带 `localClient: true`、`host.platform: android`，页面出现 Android 主机专属提示。
+2. 点「选择文件夹」：页面先显示等待弹窗（`#folderWaitDialog`）；随后直接弹出系统文件夹选择器（`ACTION_OPEN_DOCUMENT_TREE`，包 `com.android.documentsui/.picker.PickActivity`），本次不需要通知兜底。
+3. 进入 Download → ldtest → 底部「使用这个文件夹」（蓝色可点）→ 弹窗“要允许局域快传访问 ldtest 中的文件吗？”→ 允许。
+4. 约 1 秒后分享创建成功：`我分享的` 里出现 `ldtest.zip`（5 个文件、520 KB、主机打包、未压缩）。目录含 `a.txt`、`c.txt`、`pic.png`、`sub/b.txt`、`sub/pic2.png`，子目录被递归包含。ZIP 内容与原始文件一致。
+5. 选择完成后系统回到的是 LanDrop 主界面（不是 Chrome）；切回 Chrome 即可看到结果（页面本身已收到响应并更新）。这一点已写进页面等待弹窗文案与文档。
+6. 验证收尾：删除手机上的测试目录 `/sdcard/Download/ldtest` 与临时 UI dump/截图，`adb forward` 已移除，未卸载应用（保留 2.1.0 release 供用户使用）。

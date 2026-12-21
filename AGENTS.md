@@ -37,7 +37,7 @@
 
 ## 5. 项目基线与文档入口
 
-- 当前版本：`LanDrop 2.0.0`。Windows 主机版（`LanDrop.exe`）与 Android 主机 APK 首版（`dist\LanDrop-Android-2.0.0.apk`，包名 `com.landrop.host`，`arm64-v8a`，Android 10+）均已实现。Android 首版只在 Android 13 真机做过基础验证；Android 17 本地网络权限、同网段另一设备、手机浏览器文件夹选择等仍未验证，不要把“已实现”写成“全部验证通过”。
+- 当前版本：`LanDrop 2.1.0`。Windows 主机版（`LanDrop.exe`）与 Android 主机 APK（`dist\LanDrop-Android-2.1.0.apk`，包名 `com.landrop.host`，`arm64-v8a`，Android 10+，versionCode 2）均已实现。2.1.0 起 Android 主机本机浏览器点「选择文件夹」会调起系统 SAF 目录选择器并递归导入（见 `docs/ANDROID_HOST.md`）；Android 版在 Android 13 真机做过基础验证，Android 17 本地网络权限、同网段另一设备、长时间锁屏/保活等仍未验证，不要把“已实现”写成“全部验证通过”。
 - 构建链：**Nuitka 4.4.3 + 本机 MSVC**（`D:\Programming\Microsoft Visual Studio\VS2026`，`--msvc=latest`），已放弃 PyInstaller；不要重新引入 PyInstaller。
 - 接手开发前先读 `docs/ARCHITECTURE.md`（代码结构、缓存账务、API、前端状态、易踩坑）；用户规则看 `README.md`，决策依据看 `docs/方案调研.md`。改规则/接口时同步更新对应文档，避免三处重复或矛盾。
 - Android 开发前读 `docs/ANDROID_HOST.md`（实现/构建/验证）与 `docs/ANDROID_HOST_PREP.md`（调研与决策依据）；真机测试记录见 `docs/ANDROID_PHONE_TEST_LOG.md`。Android 工具链在 `.tools/`（JDK 17、Android SDK 37、Gradle 9.6），构建缓存写入 `.cache/`，用 `.\build-android.ps1` 构建（脚本会建立 `X:` ASCII 盘符视图处理中文路径）。release keystore 在 `.tools/android-keystore/`，丢失将无法覆盖升级，不要删除或外传。

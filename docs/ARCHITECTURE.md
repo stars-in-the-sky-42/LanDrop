@@ -1,14 +1,14 @@
-# 项目交接与技术说明（LanDrop 2.0.0）
+# 项目交接与技术说明（LanDrop 2.1.0）
 
 > 面向接手的开发者/智能体。**先读本文件，再改代码。**
 > 用户向说明书：[README.md](../README.md)；方案依据与调研：[方案调研.md](方案调研.md)；工作区硬性约定：[AGENTS.md](../AGENTS.md)。
 
 ## 1. 当前状态
 
-- 版本 `2.0.0`，`server.py` 中的 `VERSION` 为唯一版本来源；Android `versionName` 也由 `android/app/build.gradle.kts` 从 `server.py` 读取，`versionCode` 单独递增；网页/管理页/文档里的版本号改版时一并更新。
+- 版本 `2.1.0`，`server.py` 中的 `VERSION` 为唯一版本来源；Android `versionName` 也由 `android/app/build.gradle.kts` 从 `server.py` 读取，`versionCode` 单独递增（当前为 2）；网页/管理页/文档里的版本号改版时一并更新。
 - 已交付：**Windows 主机版**（Nuitka 单文件 `LanDrop.exe` + `启动快传.bat` 源码回退）。
-- 已交付：**Android 主机 APK 首版**（`dist\LanDrop-Android-2.0.0.apk`，包名 `com.landrop.host`，`arm64-v8a`，Android 10+）。它通过 Chaquopy 17.2 复用本文件描述的 `server.py`/`web/`，原生层是 Java 控制面板 + `specialUse` 前台服务；v1 用系统浏览器承载分享/管理页，不内嵌 WebView。实现与构建见 [ANDROID_HOST.md](ANDROID_HOST.md)。
-- Android 首版只在 Android 13 真机做过基础验证；Android 17 `ACCESS_LOCAL_NETWORK`、同网段另一设备、手机浏览器文件夹选择、长时间后台/厂商保活仍未验证。不要把“已实现”写成“全部验证通过”。
+- 已交付：**Android 主机 APK 首版**（`dist\LanDrop-Android-2.1.0.apk`，包名 `com.landrop.host`，`arm64-v8a`，Android 10+）。它通过 Chaquopy 17.2 复用本文件描述的 `server.py`/`web/`，原生层是 Java 控制面板 + `specialUse` 前台服务；用系统浏览器承载分享/管理页，不内嵌 WebView。2.1.0 起 Android 主机还支持在手机本机浏览器点「选择文件夹」调起系统 SAF 目录选择器并递归导入（见 §11）。实现与构建见 [ANDROID_HOST.md](ANDROID_HOST.md)。
+- Android 版在 Android 13 真机做过基础验证，2.1.0 的「选择文件夹 → 系统 SAF 目录选择器 → 递归导入 → 主机打包 ZIP」已验证；Android 17 `ACCESS_LOCAL_NETWORK`、同网段另一设备、长时间后台/厂商保活仍未验证。不要把“已实现”写成“全部验证通过”。
 - 主机启动后自动打开 `/admin#key=...` 管理后台；`/` 是分享页。
 - 默认端口 `8787`；数据/缓存在程序旁的 `data`，可用 `--data-dir` 覆盖。
 
@@ -24,7 +24,7 @@
 ```powershell
 # 源码运行（开发调试）
 .\.venv\Scripts\python.exe server.py --port 8787 --no-open
-# 单元/协议测试（11 个用例，约 6 秒）
+# 单元/协议测试（14 个用例，约 7 秒）
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 # 真实 Chrome 端到端（约 30 秒，输出 docs/screenshots/*.png）
 .\.venv\Scripts\python.exe tests\e2e_ui.py
@@ -85,6 +85,7 @@ ShareFile: name, path, size, id, mime, storage   # files 为逻辑清单；uploa
 - 上传每个文件成功时：`reserved_remaining -= size`、`reserved_bytes -= size`、`used_bytes += size`、`uploads.append`。上传开始只增加 `pending_upload_bytes/uploads_inflight`，不动全局账；失败/中断不动账，但必须把 pending/inflight 减回去（`accounted` 标志避免重复扣减，代码已处理）。
 - 主机打包成功时：`used_bytes += zip_size - raw_total`、`reserved_bytes -= overhead_remaining`，释放剩余预留，删除原始暂存，只留 `package.zip`。
 - 本机打包（client）上传的是 ZIP 本身（`uploads_inflight/expected_upload_count=1`）：`upload_declared` 就是 ZIP blob 的实际字节数；`finalize_share` 把该 upload 转为 `zip_storage/zip_size`，`files` 用创建时带来的 manifest，`uploads=[]`。
+- **Android 原生文件夹导入（`import_staged_share`，2.1.0）**：不经过浏览器上传。SAF 选择器选中的文件夹先由 Java 递归复制到 `cache/.import-<token>/`（实际字节数即大小）；`create_share` 用真实总字节数走同一套半数准入/预留，然后每个文件移入任务目录并像一次成功上传那样记账（`uploads`/`uploaded_upload_bytes` 增加，`reserved_remaining/reserved_bytes` 减少、`used_bytes` 增加，`pending/inflight` 保持 0），最后调用 `finalize_share`（host ZIP 打包与广播、files 模式直接激活）。失败时 `end_share(share_id,"owner_cancelled")` 清理；暂存目录在 `finally` 删除。不要另写一套账面计算。
 - 结束任务（`end_share`）：扣除 `reserved_remaining` 和当前 `used_bytes`；若 `active_reads=0 && uploads_inflight=0 && pending_upload_bytes=0` 立即删目录，否则放进 `retired_shares`，等最后一个读者/上传线程在 `_finish_retired`/`_release_download` 中清目录。
 - 启动：清空 `data/cache/*`；读取 `data/settings.json` 的 `maxTotalBytes` 覆盖 CLI 初始值。管理员 `PATCH /api/admin/settings` 会保存并广播 `settings` 事件。
 - `begin_shutdown`：设置 `shutting_down`，广播 `server_shutdown`，结束所有任务，最多等待 3 秒让 `retired_shares` 排空，再兜底 `rmtree` 并返回。`AppServer.request_shutdown()` 在 0.35s 后线程调用 `shutdown()`，主线程退出前若尚未 shutdown 会再次 `begin_shutdown()`（覆盖 Ctrl+C）。
@@ -99,9 +100,10 @@ ShareFile: name, path, size, id, mime, storage   # files 为逻辑清单；uploa
 | GET | `/api/health` | 公开 | 健康检查 |
 | POST | `/api/session` | 公开 | 注册/重连会话；body `{name,platform,kind,id?,token?}` |
 | PATCH | `/api/session` | C | 改名 `{name}` |
-| GET | `/api/state` | C | 自己、在线设备、收到的分享（recipient 视图）、我的分享（owner 视图）、limits/cache/host/serverNow |
+| GET | `/api/state` | C | 自己、在线设备、收到的分享（recipient 视图）、我的分享（owner 视图）、limits/cache/host/serverNow；`localClient` 表示请求来自主机本机（回环地址或主机自己的局域网 IP） |
 | GET | `/api/events` | 查询 C | SSE：`presence`, `share_created`, `share_updated`, `share_removed`, `settings`, `renamed`, `server_shutdown` |
 | POST | `/api/shares` | C | 创建草稿；body 见下 |
+| POST | `/api/shares/from-android-folder` | C；仅本机请求且 `host_platform=android` | Android 主机专用：调起系统文件夹选择器（SAF）→ 递归导入所选文件夹 → 直接创建 active 分享；body 同创建参数（`visibility/recipients/mode(zip|files)/compress/expiresInSeconds/maxDownloads/zipName?`），返回 `{share,cache,serverNow,folder}` |
 | POST | `/api/shares/<id>/files?name=&path=` | C(owner) | 原始二进制请求体上传一个文件到草稿 |
 | POST | `/api/shares/<id>/complete` | C(owner) | 完成上传/主机打包，激活分享并广播 |
 | PATCH | `/api/shares/<id>` | C(owner) | 编辑 active 分享：`visibility/recipients/maxDownloads/expiresInSeconds(可 null)` |
@@ -132,6 +134,10 @@ ShareFile: name, path, size, id, mime, storage   # files 为逻辑清单；uploa
   - `canUseClientZip(compress)` 需要 `Blob, ReadableStream, TextEncoder, BigInt`，压缩还要求 `CompressionStream('deflate-raw')`。
   - 压缩默认：实际打包者（本机打包时是上传设备，否则是 `state.host.kind`）为手机 → store，否则 compress；用户改过 `compressSelect` 后 `compressTouched=true` 固定选择。
   - `basePayload(plan)` 生成创建请求；`packager=client` 时必须追加 `manifest`（见 `startShare`）。
+- **手机端选择文件夹（2.1.0）**：
+  - `pickFolderBtn` 点击：`isAndroidHostLocal()`（`host.platform=="android" && state.localClient===true && detected.platform=="android"`）→ `startAndroidFolderShare()`：POST `/api/shares/from-android-folder`，body `{...audiencePayload(), mode: state.zipTouched?state.zipEnabled:true → "zip"|"files", compress: state.compressTouched?state.compressEnabled:false, expiresInSeconds, maxDownloads}`；等待时显示 `#folderWaitDialog`（监听 cancel 阻止 Esc 关闭）。成功后 `upsertMine`、切到“我分享的”、`resetAudienceDefaults()`，不经过 queue/XHR；失败 409 且消息含“取消”时按 info toast，其余 error。
+  - 其他 Android 浏览器：点「选择文件夹」→ `openFolderGuide()` 显示 `#folderGuideDialog`（多选文件 / 先压 ZIP / 换电脑；按钮“去选择文件”关闭后 `chooseFiles(fileInput)`）；`#folderHint` 由 `renderFolderHint()` 在每次 `renderQueue` 时更新（Android host 本机 / 其他 Android 两种文案，电脑隐藏）。
+  - 电脑浏览器：仍走 `chooseFiles(folderInput)` / `webkitdirectory`，不变。
 - 上传流水线（`startShare`）：
   1. `phase=packaging`（仅本机打包）→ `makeLocalZip()` 用本地 `client-zip` 的 `makeZip` 生成流，手动累加为 Blob；`cancelRequested` 可中止；失败（模块加载/压缩不支持）则设 `forceHostZip` 重算计划回退主机打包。
   2. 本机打包：POST `/api/shares` → XHR 上传 ZIP → POST complete。
@@ -144,7 +150,7 @@ ShareFile: name, path, size, id, mime, storage   # files 为逻辑清单；uploa
 
 ## 9. 测试与截图
 
-- `tests/test_server.py`：11 个 `unittest`，自带 `Fixture` 启 HTTP/SSE，使用 `.cache/tests` 和临时 data dir；覆盖可见性/all、未来设备、缓存准入与预留、下载配额与并发预留逻辑、编辑、过期/草稿/后台清理、管理后台、上传校验、静态/越权。
+- `tests/test_server.py`：14 个 `unittest`，自带 `Fixture` 启 HTTP/SSE，使用 `.cache/tests` 和临时 data dir；覆盖可见性/all、未来设备、缓存准入与预留、下载配额与并发预留逻辑、编辑、过期/草稿/后台清理、管理后台、上传校验、静态/越权、Android 文件夹导入（FakeBridge 注入，ZIP/逐文件、失败清理、超时/取消/并发互斥/413、`localClient`）。
 - `tests/e2e_ui.py`：自带 `LiveServer`（端口 0，127.0.0.1），启动真实 Chrome（桌面 + Android UA 手机上下文 + 管理页），在 `docs/screenshots/` 重写 `desktop.png`、`mobile.png`、`admin.png`；`window.__LANDROP_CLIENT_ZIP_LIMIT__=1` 用来强制走主机打包路径。测试中 `page.on("dialog")` 自动接受确认框。
 - 管理页登录测试会故意发一次错误密钥，浏览器控制台会有一条预期 401 网络日志；脚本在末尾只过滤该类日志，其余 console/pageerror 会导致失败。**不要为了让测试过而放宽到忽略全部 console 错误。**
 - 发布前的额外人工/脚本检查：启动新 `LanDrop.exe`，用真实浏览器完成“上传→ZIP 下载→管理页登录→关闭服务器”，确认进程退出且 `data/cache` 为空；该 exe 冒烟没有固化为脚本（可参照 `tests/e2e_ui.py` 快速改一个）。
@@ -175,4 +181,4 @@ ShareFile: name, path, size, id, mime, storage   # files 为逻辑清单；uploa
 - 原生层是 Java + framework Views，没有 Compose/AndroidX；Service 使用 `specialUse` 前台服务、通知、`PARTIAL_WAKE_LOCK`/`WifiLock`。系统浏览器打开 `127.0.0.1`；APK 不访问手机文件，也不内嵌 WebView。
 - 管理后台“关闭服务器并退出”在 Android 上停止服务并清缓存，不保证杀进程；`START_NOT_STICKY`，进程死亡后旧分享失效、下次启动清缓存。release 不打印管理密钥；debug 包会打印。
 - 工具链（JDK 17、SDK 37、Gradle 9.6、Gradle wrapper）都在 `.tools`/`.cache`；工作区含中文路径，`build-android.ps1` 用临时 `subst X:` ASCII 视图构建。release keystore 在 `.tools/android-keystore/`，丢失后不能覆盖升级。
-- 首版只在 Android 13 真机验证；Android 17 的 `ACCESS_LOCAL_NETWORK` 权限请求、同网段其他设备访问、手机浏览器 SAF 目录选择、锁屏/热点/厂商保活仍是待测项。
+- 2.1.0 新增 `FolderPicker.java`（SAF 选夹 + 通知兜底 + 递归复制到暂存）、`FolderPickActivity.java`（透明 trampoline，manifest 里 `taskAffinity="com.landrop.host.pick"`/`excludeFromRecents`，`ACTION_OPEN_DOCUMENT_TREE`）、`python/android_folder.py`（Chaquopy 桥：`requestPick`/`on_pick_result`/`importTreeToStaging`/`releaseTree`）。页面仅在本机请求时可用；启动 Activity 先直接 `startActivity`，约 0.9 秒内 Activity 未 ack 则发高优先级通知（PendingIntent 拉起同一个 Activity）作为后台启动受限时的兜底；同一时间只允许一个待选请求（`App._android_pick_lock`）。授权读取后 Python 立即复制并 `releasePersistableUriPermission`。真机验证见 ANDROID_HOST.md；Android 17 的 `ACCESS_LOCAL_NETWORK` 权限请求、同网段其他设备访问、锁屏/热点/厂商保活仍是待测项。

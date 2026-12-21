@@ -849,6 +849,167 @@ class ShareTests(unittest.TestCase):
             self.assertNotEqual(again["token"], "stale-token")
             self.assertGreater(len(again["token"]), 20)
 
+    # ------------------------------------------------- native Android folder import
+    class _FakeAndroidBridge:
+        """Stands in for the Chaquopy ``android_folder`` module (SAF picker + copy)."""
+
+        def __init__(self, folder, files):
+            self.folder = folder
+            self.files = files
+            self.released = []
+            self.pick_calls = 0
+
+        def pick_folder(self, timeout=180.0):
+            self.pick_calls += 1
+            return "content://test/tree/" + self.folder
+
+        def import_tree(self, uri, staging_dir):
+            staging = Path(staging_dir)
+            staging.mkdir(parents=True, exist_ok=True)
+            items = []
+            for index, (name, path, content) in enumerate(self.files):
+                tmp = f"f{index + 1}.bin"
+                (staging / tmp).write_bytes(content)
+                items.append({"name": name, "path": path, "size": len(content), "mime": "text/plain", "tmp": tmp})
+            return {"ok": True, "folder": self.folder, "files": items, "total": sum(len(c) for _, _, c in self.files)}
+
+        def release_tree(self, uri):
+            self.released.append(uri)
+
+    def _import_payload(self, **overrides):
+        payload = {
+            "visibility": "all", "recipients": [], "mode": "zip", "compress": False,
+            "expiresInSeconds": 3600, "maxDownloads": 0,
+        }
+        payload.update(overrides)
+        return payload
+
+    def test_android_folder_import_host_zip_and_files(self):
+        with running_server(max_total_bytes=64 * 1024 * 1024) as fx:
+            alice = fx.create_session("Alice 手机", "android", "phone")
+            bob = fx.create_session("Bob", "android", "phone")
+            files = [
+                ("a.txt", "a.txt", b"hello-a"),
+                ("b.txt", "sub/b.txt", b"hello-b"),
+                ("empty.bin", "sub/deep/empty.bin", b""),
+            ]
+            bridge = self._FakeAndroidBridge("ldtest", files)
+            result = fx.app.import_android_folder(alice["creds"]["id"], self._import_payload(), bridge)
+
+            share = result["share"]
+            self.assertEqual(share["status"], "active")
+            self.assertEqual(share["mode"], "zip")
+            self.assertEqual(share["packager"], "host")
+            self.assertFalse(share["compressed"])
+            self.assertEqual(share["zipName"], "ldtest.zip")
+            self.assertEqual(share["fileCount"], 3)
+            self.assertEqual(share["totalSize"], len(b"hello-a") + len(b"hello-b"))
+            self.assertEqual(sorted(f["path"] for f in share["files"]), ["a.txt", "sub/b.txt", "sub/deep/empty.bin"])
+            self.assertEqual(result["folder"], "ldtest")
+            self.assertEqual(bridge.released, ["content://test/tree/ldtest"])
+            # Accounting stays balanced: only the finished ZIP is charged.
+            self.assertEqual(fx.app.reserved_bytes, 0)
+            self.assertEqual(fx.app.used_bytes, share["zipSize"])
+            self.assertEqual(result["cache"]["usedBytes"], share["zipSize"])
+            self.assertFalse(any(p.name.startswith(".import-") for p in fx.app.cache_dir.iterdir()))
+
+            status, _, body = fx.download(f"/api/shares/{share['id']}/download", bob["creds"])
+            self.assertEqual(status, 200)
+            with zipfile.ZipFile(io.BytesIO(body)) as archive:
+                self.assertEqual(sorted(archive.namelist()), ["a.txt", "sub/b.txt", "sub/deep/empty.bin"])
+                self.assertEqual(archive.read("sub/b.txt"), b"hello-b")
+                self.assertEqual(archive.read("a.txt"), b"hello-a")
+            # The recipient sees the finished share.
+            bob_state = fx.state(bob["creds"])
+            self.assertEqual([s["id"] for s in bob_state["received"]], [share["id"]])
+
+            # files mode: each imported file is individually downloadable.
+            bridge2 = self._FakeAndroidBridge("docs", [("x.txt", "x.txt", b"xxx"), ("y.txt", "y.txt", b"yy")])
+            result2 = fx.app.import_android_folder(alice["creds"]["id"], self._import_payload(mode="files"), bridge2)
+            share2 = result2["share"]
+            self.assertEqual((share2["status"], share2["mode"], share2["packager"], share2["fileCount"]), ("active", "files", None, 2))
+            self.assertEqual(fx.app.reserved_bytes, 0)
+            recipient_view = next(s for s in fx.state(bob["creds"])["received"] if s["id"] == share2["id"])
+            first = next(f for f in recipient_view["files"] if f["path"] == "x.txt")
+            status, _, body = fx.download(f"/api/shares/{share2['id']}/files/{first['id']}/download", bob["creds"])
+            self.assertEqual((status, body), (200, b"xxx"))
+            self.assertEqual(fx.app.used_bytes, share["zipSize"] + 5)
+            self.assertFalse(any(p.name.startswith(".import-") for p in fx.app.cache_dir.iterdir()))
+
+    def test_android_folder_import_failures_clean_up(self):
+        with running_server(max_total_bytes=4 * 1024 * 1024) as fx:
+            alice = fx.create_session("Alice 手机", "android", "phone")
+
+            class CancelBridge(self._FakeAndroidBridge):
+                def pick_folder(self, timeout=180.0):
+                    return None
+
+            with self.assertRaises(server.ApiError) as caught:
+                fx.app.import_android_folder(alice["creds"]["id"], self._import_payload(), CancelBridge("x", []))
+            self.assertEqual(caught.exception.status, 409)
+
+            class TimeoutBridge(self._FakeAndroidBridge):
+                def pick_folder(self, timeout=180.0):
+                    raise TimeoutError()
+
+            with self.assertRaises(server.ApiError) as caught:
+                fx.app.import_android_folder(alice["creds"]["id"], self._import_payload(), TimeoutBridge("x", []))
+            self.assertEqual(caught.exception.status, 504)
+
+            class FailingBridge(self._FakeAndroidBridge):
+                def import_tree(self, uri, staging_dir):
+                    Path(staging_dir).mkdir(parents=True, exist_ok=True)
+                    (Path(staging_dir) / "part.bin").write_bytes(b"partial")
+                    raise RuntimeError("无法读取文件")
+
+            with self.assertRaises(server.ApiError) as caught:
+                fx.app.import_android_folder(alice["creds"]["id"], self._import_payload(), FailingBridge("x", []))
+            self.assertEqual(caught.exception.status, 400)
+            self.assertIn("无法读取文件", caught.exception.message)
+            self.assertFalse(any(p.name.startswith(".import-") for p in fx.app.cache_dir.iterdir()))
+            self.assertEqual(fx.app.shares, {})
+            self.assertEqual((fx.app.used_bytes, fx.app.reserved_bytes), (0, 0))
+
+            # Invalid audience is rejected before the system picker is opened.
+            bridge = self._FakeAndroidBridge("x", [("a", "a", b"a")])
+            with self.assertRaises(server.ApiError) as caught:
+                fx.app.import_android_folder(
+                    alice["creds"]["id"],
+                    self._import_payload(visibility="selected", recipients=[]),
+                    bridge,
+                )
+            self.assertEqual(caught.exception.status, 400)
+            self.assertEqual(bridge.pick_calls, 0)
+
+            # Only one picker request at a time.
+            fx.app._android_pick_lock.acquire()
+            try:
+                with self.assertRaises(server.ApiError) as caught:
+                    fx.app.import_android_folder(alice["creds"]["id"], self._import_payload(), bridge)
+                self.assertEqual(caught.exception.status, 409)
+            finally:
+                fx.app._android_pick_lock.release()
+
+            # Too large for the cache: rejected after the pick, nothing left behind.
+            big = self._FakeAndroidBridge("big", [("big.bin", "big.bin", b"x" * (3 * 1024 * 1024))])
+            with self.assertRaises(server.ApiError) as caught:
+                fx.app.import_android_folder(alice["creds"]["id"], self._import_payload(), big)
+            self.assertEqual(caught.exception.status, 413)
+            self.assertFalse(any(p.name.startswith(".import-") for p in fx.app.cache_dir.iterdir()))
+            self.assertEqual(fx.app.shares, {})
+            self.assertEqual((fx.app.used_bytes, fx.app.reserved_bytes), (0, 0))
+            # The pick lock was released after every failure above.
+            self.assertTrue(fx.app._android_pick_lock.acquire(blocking=False))
+            fx.app._android_pick_lock.release()
+
+    def test_state_reports_local_client(self):
+        with running_server() as fx:
+            alice = fx.create_session("Alice")
+            state = fx.state(alice["creds"])
+            self.assertIs(state["localClient"], True)
+            # Without request context (direct App call) it defaults to False.
+            self.assertIs(fx.app.get_state(alice["id"])["localClient"], False)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

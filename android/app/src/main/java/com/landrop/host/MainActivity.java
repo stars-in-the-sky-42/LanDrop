@@ -64,6 +64,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        FolderPicker.init(this);
 
         rootView = findViewById(R.id.root);
         versionView = findViewById(R.id.versionView);

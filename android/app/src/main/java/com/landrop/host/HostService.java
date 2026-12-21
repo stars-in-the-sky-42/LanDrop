@@ -70,6 +70,7 @@ public class HostService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        FolderPicker.init(this);
         notificationManager = getSystemService(NotificationManager.class);
         createNotificationChannel();
     }
