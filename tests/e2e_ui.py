@@ -250,7 +250,13 @@ def main() -> int:
             expect(carol.locator("#zipToggle")).to_be_checked()
             expect(carol.locator("#compressSelect")).to_have_value("compress")
             expect(carol.locator("#zipHint")).to_contain_text("由主机")
-            expect(carol.locator("#cacheHint")).to_contain_text("预留主机打包临时空间")
+            expect(carol.locator("#cacheHint")).to_contain_text("服务器压缩需同时保留原始文件与压缩结果")
+            # Host ZIP-store needs two copies of the data too, but its hint must
+            # explain the 2x reservation, not the compression-only half rule.
+            carol.locator("#compressSelect").select_option("store")
+            expect(carol.locator("#cacheHint")).to_contain_text("需预留两倍上传空间")
+            expect(carol.locator("#cacheHint")).not_to_contain_text("一半")
+            carol.locator("#compressSelect").select_option("compress")
             carol.locator("#quotaMode").select_option("limited")
             carol.locator("#quotaInput").fill("1")
             carol.locator("#sendBtn").click()

@@ -418,28 +418,33 @@ class ShareTests(unittest.TestCase):
                     client.close()
 
     def test_admission_half_cache_rule_and_host_zip_headroom(self):
-        # limit 10000 bytes: max upload for non-host-zip = 5000
+        # The half-cache rule protects the peak of server-side compression only.
+        # With a 10000-byte limit, files / client ZIP / host ZIP-store may use the
+        # whole remaining capacity; host ZIP-compress may use at most half of it.
         with running_server(max_total_bytes=10000, max_file_bytes=20000) as fx:
             sessions, clients = self.make_online(fx, "Alice", "Bob")
             alice, bob = sessions
             a, b = clients
             try:
-                status, _, data = fx.create_share(alice["creds"], recipients=[bob["id"]], uploadBytes=5001, fileCount=1)
-                self.assertEqual(status, 413, data)
-                self.assertIn("一半", data["error"])
-                # Exactly half is allowed and reserved.
-                status, _, data = fx.create_share(alice["creds"], recipients=[bob["id"]], uploadBytes=5000, fileCount=1)
+                # files mode: the old half rule wrongly capped this at 5000.
+                status, _, data = fx.create_share(alice["creds"], recipients=[bob["id"]], uploadBytes=6000, fileCount=1)
                 self.assertEqual(status, 201, data)
                 first_id = data["share"]["id"]
-                self.assertEqual(fx.app.reserved_bytes, 5000)
-                status, _, data = fx.create_share(alice["creds"], recipients=[bob["id"]], uploadBytes=1, fileCount=1)
+                self.assertEqual(fx.app.reserved_bytes, 6000)
+                # Only the actual capacity is checked (remaining = 4000).
+                status, _, data = fx.create_share(alice["creds"], recipients=[bob["id"]], uploadBytes=4001, fileCount=1)
+                self.assertEqual(status, 413, data)
+                self.assertIn("缓存空间不足", data["error"])
+                self.assertNotIn("一半", data["error"])
+                status, _, data = fx.create_share(alice["creds"], recipients=[bob["id"]], uploadBytes=4000, fileCount=1)
                 self.assertEqual(status, 201, data)
                 second_id = data["share"]["id"]
-                # remaining before second = 5000 -> second allowed only <= 2500; now remaining = 2499 -> third max 1249.
-                status, _, data = fx.create_share(alice["creds"], recipients=[bob["id"]], uploadBytes=2500, fileCount=1)
+                # Fully reserved: even a tiny next share must wait.
+                status, _, data = fx.create_share(alice["creds"], recipients=[bob["id"]], uploadBytes=1, fileCount=1)
                 self.assertEqual(status, 413, data)
+                self.assertIn("缓存空间不足", data["error"])
                 self.assertEqual(fx.upload(alice["creds"], second_id, "tiny.txt", b"x")[0], 201)
-                self.assertEqual(fx.app.reserved_bytes, 5000)
+                self.assertEqual(fx.app.reserved_bytes, 9999)
                 self.assertEqual(fx.app.used_bytes, 1)
                 # Cleanup drafts releases accounting.
                 for sid in (first_id, second_id):
@@ -449,16 +454,61 @@ class ShareTests(unittest.TestCase):
                 self.assertEqual(fx.app.used_bytes, 0)
                 self.assertFalse(fx.cache_files())
 
-                # Host-packaged ZIP needs upload bytes plus headroom for the ZIP.
+                # Client-packaged ZIP is just one uploaded blob: no half rule either.
+                status, _, data = fx.create_share(
+                    alice["creds"], recipients=[bob["id"]], mode="zip", packager="client", compress=True,
+                    uploadBytes=9000, fileCount=1, zipName="client.zip",
+                    manifest=[{"name": "big.bin", "path": "big.bin", "size": 9000}],
+                )
+                self.assertEqual(status, 201, data)
+                self.assertEqual(fx.app.reserved_bytes, 9000)
+                self.assertEqual(fx.json_request("DELETE", f"/api/shares/{data['share']['id']}", creds=alice["creds"])[0], 200)
+                self.assertEqual(fx.app.reserved_bytes, 0)
+
+                # Host ZIP-store has no compression, so no half rule; it is still
+                # limited by the real 2x peak reservation (originals + ZIP).
                 status, _, data = fx.create_share(
                     alice["creds"], recipients=[bob["id"]], mode="zip", packager="host", compress=False,
+                    uploadBytes=5001, fileCount=1, zipName="store.zip",
+                )
+                self.assertEqual(status, 413, data)
+                self.assertIn("缓存空间不足", data["error"])
+                self.assertNotIn("一半", data["error"])
+                # 2*4000 + 256*1 + 4096 = 12352 > 10000 -> still does not fit.
+                status, _, data = fx.create_share(
+                    alice["creds"], recipients=[bob["id"]], mode="zip", packager="host", compress=False,
+                    uploadBytes=4000, fileCount=1, zipName="store.zip",
+                )
+                self.assertEqual(status, 413, data)
+                self.assertIn("缓存空间不足", data["error"])
+                # 2*2000 + 256*2 + 4096 = 8608 <= 10000: fits without needing half.
+                status, _, data = fx.create_share(
+                    alice["creds"], recipients=[bob["id"]], mode="zip", packager="host", compress=False,
+                    uploadBytes=2000, fileCount=2, zipName="store-ok.zip",
+                )
+                self.assertEqual(status, 201, data)
+                self.assertEqual(fx.app.reserved_bytes, 8608)
+                self.assertEqual(fx.json_request("DELETE", f"/api/shares/{data['share']['id']}", creds=alice["creds"])[0], 200)
+                self.assertEqual(fx.app.reserved_bytes, 0)
+
+                # Host ZIP-compress: half-cache rule applies because originals and
+                # compressed output are held together.
+                status, _, data = fx.create_share(
+                    alice["creds"], recipients=[bob["id"]], mode="zip", packager="host", compress=True,
+                    uploadBytes=5001, fileCount=1, zipName="compress.zip",
+                )
+                self.assertEqual(status, 413, data)
+                self.assertIn("一半", data["error"])
+                # Uses half but not headroom: 2*5000 + 256*10 + 4096 = 16656 > 10000.
+                status, _, data = fx.create_share(
+                    alice["creds"], recipients=[bob["id"]], mode="zip", packager="host", compress=True,
                     uploadBytes=5000, fileCount=10, zipName="pack.zip",
                 )
                 self.assertEqual(status, 413, data)
                 self.assertIn("缓存空间不足", data["error"])
                 # Small enough when overhead is accounted for: 2*1000 + 256*10 + 4096 = 8656 <= 10000.
                 status, _, data = fx.create_share(
-                    alice["creds"], recipients=[bob["id"]], mode="zip", packager="host", compress=False,
+                    alice["creds"], recipients=[bob["id"]], mode="zip", packager="host", compress=True,
                     uploadBytes=1000, fileCount=10, zipName="ok.zip",
                 )
                 self.assertEqual(status, 201, data)

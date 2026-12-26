@@ -3,16 +3,20 @@
 
 ![桌面端分享页](docs/screenshots/desktop.png)
 
-**当前版本：Windows 主机版（`LanDrop.exe`，Nuitka 编译）与 Android 主机 APK 首版（`LanDrop-Android-2.1.0.apk`，arm64-v8a，Android 10+）。** Android APK 通过内嵌 Python 服务复用同一套网页与协议；说明与已知限制见 [docs/ANDROID_HOST.md](docs/ANDROID_HOST.md)。
+**当前版本：Windows 主机版（`LanDrop.exe`，Nuitka 编译）与 Android 主机 APK 首版（`LanDrop-Android-2.1.1.apk`，arm64-v8a，Android 10+）。** Android APK 通过内嵌 Python 服务复用同一套网页与协议；说明与已知限制见 [docs/ANDROID_HOST.md](docs/ANDROID_HOST.md)。
+
+> **3.0 预告（规划中，尚未发布）**：下一个大版本 3.0 将围绕浏览器端压缩/加密与大文件传输做升级，并采用单次写盘保存。为支持单次写盘，3.0 对浏览器版本的要求会更高（建议较新的桌面 Chrome/Edge；Android 建议 Chrome 136 及以上）。浏览器版本较低的用户建议继续使用 2.x 稳定版；3.0 的具体功能、发布时间与兼容性以正式发布说明为准。
+
+> **2.1.1 更新**：修正“可用缓存一半”限制的适用范围——现在只在**服务器负责 ZIP 压缩**时限制；逐文件分享、本机打包 ZIP、主机只打包不压缩不再受该额外限制，但仍按实际预留空间校验缓存是否足够。
 
 ## 下载
 
 预编译版本见 **[GitHub Releases](https://github.com/stars-in-the-sky-42/LanDrop/releases)**：
 
 - Windows 主机：`LanDrop.exe`（配合仓库中的 `启动快传.bat` 使用）；
-- Android 主机：`LanDrop-Android-2.1.0.apk`（`arm64-v8a`，Android 10+）。
+- Android 主机：`LanDrop-Android-2.1.1.apk`（`arm64-v8a`，Android 10+）。
 
-本地构建时，输出同样写入 `dist/`（`dist\LanDrop.exe`、`dist\LanDrop-Android-2.1.0.apk`），`LanDrop.exe` 会复制到仓库根目录。构建产物默认不提交进 Git。
+本地构建时，输出同样写入 `dist/`（`dist\LanDrop.exe`、`dist\LanDrop-Android-2.1.1.apk`），`LanDrop.exe` 会复制到仓库根目录。构建产物默认不提交进 Git。
 
 ## 它是什么
 
@@ -54,11 +58,12 @@
 
 ### 3. 缓存准入规则
 
-- 创建分享时需要声明本次上传大小；**声明上传大小不能超过当前可用缓存的一半**，否则直接拒绝，不会等到传满才报错。
+- 创建分享时需要声明本次上传大小；**只有在主机负责 ZIP 压缩（压缩开启）时，声明上传大小不能超过当前可用缓存的一半**，否则直接拒绝，不会等到传满才报错。原因是服务器压缩阶段会同时保留原始文件和压缩结果。
   - 可用缓存 = 缓存上限 − 已用缓存 − 正在进行的上传/打包预留。
-  - 主机打包时还需要额外预留打包临时空间（按 `2 × 上传大小 + 256 × 文件数 + 4096` 检查），所以主机打包比不打包更严格一点；界面会提前显示可上传上限。
-  - 本机打包时，上传大小就是生成后的 ZIP 实际大小，ZIP 生成后、上传前由主机按“可用缓存的一半”校验。
-- 主机打包的预留空间保证上传 + 打包的峰值不会超过缓存上限；ZIP 压缩后更小，剩余空间会自动释放。
+  - 主机只打包不压缩（ZIP“不压缩”）、不打包的逐文件分享和本机打包的 ZIP 上传不受“一半”限制，按实际容量检查。
+  - 主机打包即使不压缩，也要同时保留原件和打包结果，仍按 `2 × 上传大小 + 256 × 文件数 + 4096` 预留；缓存不够时会提示“缓存空间不足”，而不是半数规则。
+  - 本机打包时，上传大小就是生成后的 ZIP 实际大小，ZIP 生成后、上传前由主机按剩余可用缓存校验，不要求小于一半。
+- 所有模式的预留都保证实际峰值不超过缓存上限；主机压缩完成后只保留 ZIP，剩余预留会自动释放。
 - 上传过程中若取消、失败或被管理员中断，已上传的临时文件和预留空间都会被清理。
 
 ### 4. 有效期与下载次数
@@ -122,7 +127,7 @@ Admin page : http://localhost:8787/admin#key=xxxxxxxx
 
 ### Android 主机（APK）
 
-1. 从 GitHub Releases 下载 `LanDrop-Android-2.1.0.apk`（或使用本地 `dist\LanDrop-Android-2.1.0.apk`），安装到 Android 10 及以上的 64 位手机并打开“局域快传”。
+1. 从 GitHub Releases 下载 `LanDrop-Android-2.1.1.apk`（或使用本地 `dist\LanDrop-Android-2.1.1.apk`），安装到 Android 10 及以上的 64 位手机并打开“局域快传”。
 2. 第一次运行授予通知权限；Android 17 及以上还会请求“本地网络”权限。首次使用可点“电池优化”把应用加入白名单。
 3. 点“启动服务”；通知栏出现运行通知，界面显示局域网地址和二维码。
 4. 点“打开分享页”或“管理后台”，页面会在系统浏览器中打开。手机上的文件/文件夹分享、接收文件、编辑和管理都在浏览器网页里完成；其他设备仍用浏览器扫二维码或输入地址。
@@ -197,7 +202,7 @@ Android APK 只做轻量控制面板，分享/管理页面由系统浏览器承�
    New-NetFirewallRule -DisplayName "LanDrop 8787" -Direction Inbound -Protocol TCP -LocalPort 8787 -Action Allow -Profile Private
    ```
 
-4. 在手机浏览器访问 `http://<主机IP>:8787/api/health`，返回 `{"status":"ok","version":"2.1.0",...}` 说明网络通畅。
+4. 在手机浏览器访问 `http://<主机IP>:8787/api/health`，返回 `{"status":"ok","version":"2.1.1",...}` 说明网络通畅。
 5. 关闭 VPN；检查“其他可用地址”里是否有同网段地址。
 
 **管理后台进不去**
@@ -207,7 +212,7 @@ Android APK 只做轻量控制面板，分享/管理页面由系统浏览器承�
 
 **提示“文件过大”或“缓存空间不足”**
 
-- 新分享最多只能使用当前可用缓存的一半；主机打包还需要额外临时空间。
+- 只有主机负责 ZIP 压缩时，新分享才最多使用当前可用缓存的一半（因为要同时保留原件和压缩结果）；主机打包（即使不压缩）还需要额外临时空间，逐文件分享和本机打包只需不超过实际可用缓存。
 - 删除/停止旧任务、等待正在上传的任务结束，或在管理后台调高缓存上限后再试。
 
 **分享创建到“主机正在打包”后失败**
@@ -235,7 +240,7 @@ Android APK 只做轻量控制面板，分享/管理页面由系统浏览器承�
 - Android 首版使用 **Chaquopy 17.2 + Python 3.14.8** 复用 `server.py` 和 `web/`，原生层是 Java + framework Views 的轻量控制面板；不使用 Compose/AndroidX。
 - 工具链全部在工作区：`.tools\jdk-17`、`.tools\android-sdk`（platform 37.0、build-tools 37.0.0）、Gradle 9.6 wrapper；缓存通过 `GRADLE_USER_HOME` 等重定向到 `.cache`。
 - 工作区路径含中文，`build-android.ps1` 会临时建立 `X:` 盘符映射为 ASCII 视图后执行构建；真实文件仍在工作区。
-- 运行 `.\build-android.ps1` 生成 release 签名 APK，输出到 `android\app\build\outputs\apk\release\app-release.apk` 并复制为 `dist\LanDrop-Android-2.1.0.apk`。签名 keystore 在 `.tools\android-keystore\`，**丢失后无法覆盖升级**。
+- 运行 `.\build-android.ps1` 生成 release 签名 APK，输出到 `android\app\build\outputs\apk\release\app-release.apk` 并复制为 `dist\LanDrop-Android-2.1.1.apk`。签名 keystore 在 `.tools\android-keystore\`，**丢失后无法覆盖升级**。
 - 详细结构、验证记录与尚未验证项见 [docs/ANDROID_HOST.md](docs/ANDROID_HOST.md)。
 
 ## 开发与验证
@@ -265,6 +270,7 @@ Android APK 只做轻量控制面板，分享/管理页面由系统浏览器承�
 - Playwright 端到端流程通过：自动选中、文件夹默认 ZIP（本机打包 + 电脑默认压缩）、手机端文件夹默认不压缩、普通文件不打包、主机打包回退（含电脑默认压缩）、所有人可见与之后加入的设备、编辑可见对象/次数/有效期、ZIP/单文件下载、下载次数耗尽、管理后台登录前隐藏管理按钮、调整缓存上限、中断单个/全部中断/关闭并退出。
 - 已验证 Nuitka 生成的 `LanDrop.exe` 能正常提供分享页和管理后台、完成客户端 ZIP 上传下载，并在管理后台关闭后退出进程、清空 `data/cache`。
 - Android 首版已在 HONOR Android 13 真机上验证：安装、前台服务、浏览器分享页/管理后台、下载、后台 12 秒、管理后台关闭、原生停止、缓存清空和 release 安装/卸载；Android 17 本地网络权限、长时间锁屏/热点/厂商保活仍未验证。2.1.0 已在 HONOR Android 13 真机验证：手机 Chrome 本机页面点「选择文件夹」→ 系统文件夹选择器（SAF，底部“使用这个文件夹”）→ 递归导入 5 个文件（含子目录）→ 主机打包 ZIP 并可下载；Android 手机的引导弹窗用模拟为 Android UA 的桌面浏览器验证。详见 [docs/ANDROID_HOST.md](docs/ANDROID_HOST.md) 与 [docs/ANDROID_PHONE_TEST_LOG.md](docs/ANDROID_PHONE_TEST_LOG.md)。
+- 2.1.1：14 个服务端用例全部通过（新增 files 可用超过一半、本机 ZIP 超半数可通过、主机 store 与主机压缩边界用例）；E2E 通过并重新生成界面截图；Windows `LanDrop.exe`（2.1.1）启动、上传下载、管理后台关闭清缓存与进程退出冒烟通过；Android APK 已重建，本次未做 Android 真机复测。
 
 ## 项目结构
 

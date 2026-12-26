@@ -32,7 +32,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 APP_NAME = "LanDrop"
-VERSION = "2.1.0"
+VERSION = "2.1.1"
 DEFAULT_PORT = 8787
 CHUNK_SIZE = 512 * 1024
 MAX_JSON_BYTES = 128 * 1024
@@ -793,16 +793,22 @@ class App:
                 need = upload_declared
 
             remaining = self.max_total_bytes - self.used_bytes - self.reserved_bytes
-            half = max(0, remaining // 2)
-            if upload_declared > half:
-                raise ApiError(
-                    413,
-                    f"文件过大：本次需上传 {human_size(upload_declared)}，超过当前可用缓存的一半（{human_size(half)}），已拒绝上传",
-                )
+            # 只有主机负责压缩时，才会长期同时持有原始文件与压缩结果，因此才需要
+            # “不超过可用缓存一半”的额外保护。其它模式只按实际预留量判断是否放得下：
+            # 主机只打包不压缩仍需预留“原件 + ZIP”两份空间，但不能把半数规则误用到
+            # files / 本机 ZIP / 主机 store 模式。
+            if packager == "host" and compressed:
+                half = max(0, remaining // 2)
+                if upload_declared > half:
+                    raise ApiError(
+                        413,
+                        f"文件过大：服务器压缩需同时保留原始文件与压缩结果，本次需上传 {human_size(upload_declared)}，超过当前可用缓存的一半（{human_size(half)}），已拒绝上传",
+                    )
             if need > remaining:
                 raise ApiError(
                     413,
-                    "缓存空间不足：主机打包还需要额外的临时空间，请减少文件数量或增大缓存上限",
+                    f"缓存空间不足：本次需要预留 {human_size(need)}，当前可用 {human_size(max(0, remaining))}"
+                    + ("；主机打包还需要额外的临时空间，请减少文件数量或增大缓存上限" if packager == "host" else "；请减少本次上传大小或增大缓存上限"),
                 )
             share_id = secrets.token_hex(8)
             while share_id in self.shares:

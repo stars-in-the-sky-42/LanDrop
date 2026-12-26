@@ -54,8 +54,8 @@ $NuitkaArgs = @(
     '--onefile-tempdir-spec={PROGRAM_DIR}/.cache/landrop-runtime',
     '--product-name=LanDrop',
     '--file-description=LanDrop - local network temporary file sharing',
-    '--file-version=2.1.0.0',
-    '--product-version=2.1.0.0',
+    '--file-version=2.1.1.0',
+    '--product-version=2.1.1.0',
     '--remove-output',
     'server.py'
 )

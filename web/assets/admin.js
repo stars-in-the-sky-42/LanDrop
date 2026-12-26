@@ -237,7 +237,7 @@
     }
     els.cacheAdminHint.classList.toggle("is-error", cache.usedBytes > cache.limitBytes);
     if (cache.usedBytes > cache.limitBytes) els.cacheAdminHint.textContent = `当前已用 ${formatBytes(cache.usedBytes)} 超过上限 ${formatBytes(cache.limitBytes)}。已有任务不会被自动删除，但新的分享会被拒绝，直到释放空间或调高上限。`;
-    else els.cacheAdminHint.textContent = "新分享的声明上传大小不能超过当前可用缓存的一半；主机打包时还会预留额外的临时空间。调低上限不会删除已有任务。";
+    else els.cacheAdminHint.textContent = "仅主机负责 ZIP 压缩时，新分享的声明上传大小不能超过当前可用缓存的一半；主机打包（包括不压缩）还会按两倍上传大小预留临时空间。调低上限不会删除已有任务。";
     els.taskCountBadge.textContent = `${shares.length} 个任务`;
     els.stopAllBtn.disabled = shares.length === 0 || state.stopped;
     els.shutdownBtn.disabled = state.stopped;

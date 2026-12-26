@@ -864,11 +864,21 @@
       compress = touchedCompress !== null ? touchedCompress : packagerKind !== "phone";
     }
     const hostZip = zip && !clientZip;
+    const serverCompress = hostZip && compress;
     const overhead = hostZip ? ZIP_OVERHEAD_PER_FILE * count + ZIP_OVERHEAD_BASE : 0;
     const available = Math.max(0, Number(state.cache.availableBytes) || 0);
-    const maxUpload = zip && clientZip ? null : Math.max(0, Math.floor((available - overhead) / 2));
-    const fits = zip && clientZip ? true : rawTotal <= maxUpload;
-    return { zip, clientZip, hostZip, packager: zip ? (clientZip ? "client" : "host") : null, packagerKind, compress, rawTotal, count, overhead, available, maxUpload, fits, zipName: chooseZipName(items) };
+    let maxUpload = available;
+    let maxUploadReason = "可使用当前全部可用缓存";
+    if (zip && clientZip) {
+      maxUpload = null;
+    } else if (hostZip) {
+      maxUpload = Math.max(0, Math.floor((available - overhead) / 2));
+      maxUploadReason = serverCompress
+        ? "服务器压缩需同时保留原始文件与压缩结果，最多使用可用缓存的一半，并预留 ZIP 头开销"
+        : "主机打包需同时保留原始文件与打包结果，需预留两倍上传空间及 ZIP 头开销";
+    }
+    const fits = maxUpload === null || rawTotal <= maxUpload;
+    return { zip, clientZip, hostZip, serverCompress, packager: zip ? (clientZip ? "client" : "host") : null, packagerKind, compress, rawTotal, count, overhead, available, maxUpload, maxUploadReason, fits, zipName: chooseZipName(items) };
   }
 
   function syncShareOptionControls(plan) {
@@ -899,9 +909,9 @@
       els.cacheHint.textContent = `本机打包后上传，ZIP 生成后按实际大小校验缓存；当前可用 ${formatBytes(plan.available)}`;
     } else if (!plan.fits) {
       els.cacheHint.classList.add("is-error");
-      els.cacheHint.textContent = `文件过大：本次需上传 ${formatBytes(plan.rawTotal)}，当前最多可上传 ${formatBytes(plan.maxUpload)}（可用缓存的一半${plan.hostZip ? "，并预留主机打包临时空间" : ""}）`;
+      els.cacheHint.textContent = `文件过大：本次需上传 ${formatBytes(plan.rawTotal)}，当前最多可上传 ${formatBytes(plan.maxUpload)}（${plan.maxUploadReason}）`;
     } else {
-      els.cacheHint.textContent = `本次需上传 ${formatBytes(plan.rawTotal)}，最多可上传 ${formatBytes(plan.maxUpload)}（可用缓存的一半${plan.hostZip ? "，并预留主机打包临时空间" : ""}）`;
+      els.cacheHint.textContent = `本次需上传 ${formatBytes(plan.rawTotal)}，最多可上传 ${formatBytes(plan.maxUpload)}（${plan.maxUploadReason}）`;
     }
   }
 
